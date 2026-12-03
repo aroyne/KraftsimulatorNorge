@@ -34,8 +34,8 @@ Norge; den er ikke kalibrert for Sverige.
 - **Kjernekraft:** faktisk produksjon (46,6 TWh), i SE3. Sol og annet (mest kraftvarme) etter forbruk.
 - **Tilsig:** normalt forløp gjennom året (snitt 1991–2020), skalert til årets svenske vannkraft
   (65,9 TWh). Ikke det faktiske tilsiget i 2023: det trengs svensk magasinstatistikk for å regne det ut.
-- **Fylling:** normalkurven i et norsk område med lignende magasin (SE1/SE2 som NO4, SE3/SE4 som NO1),
-  og start på normalen. Midlertidig, til magasindata per område hentes fra ENTSO-E.
+- **Fylling:** først normalkurven i et norsk område med lignende magasin (SE1/SE2 som NO4, SE3/SE4 som NO1).
+  Nå ENTSO-Es magasinstatistikk per område (se under).
 - **Linjer:** alle FRAM-forbindelser mellom og ut fra NO1–NO5 og SE1–SE4. Nye naboland med pris:
   DK2, PL og LT. Finland, Danmark og Tyskland får nå flyt både fra Norge og Sverige.
 
@@ -99,8 +99,48 @@ prisdannelse (forbruk, eksportkapasitet og kontinentale priser) for hver uke og 
    tilbud og etterspørsel i Norden, ikke fra en fast prisserie. Én samlet SDP for Norden (eller nord og sør)
    med ukentlig kraftbalanse og eksportlinjer. Det er den viktigste og største jobben, og den som gir modellen
    et eget prisnivå i scenarioer.
-2. **ENTSO-E-data:** svensk magasinfylling og produksjon per område erstatter den norske proxyen og det
+2. **ENTSO-E-data:** ~~svensk magasinfylling~~ (gjort, se under) og produksjon per område erstatter det
    klimatologiske tilsiget, og gir faktisk svensk tilsig for 2023.
 3. **Mindre «perfekt» handel:** overføringstap og en liten kostnad per MWh på linjene (som i FRAM) demper
    handel fram og tilbake som ikke gir noe.
 4. **Finland som område** (FRAM har det) hvis handelen med Finland fortsatt er feil når 1–3 er på plass.
+
+## Svensk magasinstatistikk fra ENTSO-E
+
+> Desember 2026. Hentet med `python verktoy/hent_entsoe.py 2015 … 2022 --land sverige --bare magasin`.
+> Kode: `vannkraft.entsoe_fylling_sverige`, `vannkraft.fylling_alle`.
+
+Ukentlig fylling per område, 2015–2022 (430 uker, ingen hull). Høyeste målte fylling er 13,8 / 15,0 / 2,5 / 0,2 TWh
+i SE1–SE4, mot FRAM-magasinene 14,9 / 15,9 / 2,5 / 0,2 TWh. Fyllingsgraden regnes mot FRAM-magasinene, som i modellen.
+
+Median fylling (%) mot de norske kurvene som ble brukt før:
+
+| Uke | 1 | 9 | 14 | 18 | 22 | 26 | 30 | 35 | 40 | 44 | 48 | 52 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| SE1 | 57 | 41 | 28 | 22 | 37 | 55 | 73 | 78 | 80 | 78 | 71 | 60 |
+| SE2 | 63 | 33 | 21 | 22 | 61 | 81 | 84 | 80 | 80 | 81 | 74 | 63 |
+| NO4 (brukt for SE1, SE2) | 67 | 50 | 41 | 37 | 48 | 64 | 77 | 83 | 87 | 83 | 78 | 70 |
+| SE3 | 78 | 49 | 45 | 63 | 84 | 81 | 77 | 78 | 74 | 83 | 80 | 80 |
+| SE4 | 65 | 74 | 69 | 64 | 57 | 53 | 48 | 42 | 33 | 31 | 40 | 61 |
+| NO1 (brukt for SE3, SE4) | 62 | 29 | 15 | 21 | 57 | 78 | 84 | 87 | 88 | 87 | 80 | 66 |
+
+- **SE4 går motsatt vei:** fullest om vinteren og våren, lavest om høsten (regnstyrt, ingen snøsmelting). Med NO1s
+  kurve ble SE4 tom i april og ventet på en vårflom som aldri kom. Det ga vannverdier på over 1000 EUR/MWh.
+- **SE3** tappes til ca. 45 %, ikke 15 % som NO1. **SE1 og SE2** tappes dypere enn NO4 om våren.
+
+Normalkurve, startfylling (målt ved årsskiftet: 60 / 56 / 64 / 32 %) og nedre grense i SDP-en bygger nå på disse dataene.
+Den norske kurven brukes bare som reserve hvis dataene mangler.
+
+**Virkning for 2023** (med Sverige):
+
+- SE3 og SE4 følger nå sin egen normalkurve. SE4-vannverdiene i systemSDP ligger på 56–149 EUR/MWh (før opptil 1273, med
+  tak 205).
+- Prisene endres lite (1–3 EUR/MWh), fordi magasinene i SE3 og SE4 er små. Svensk vannkraft blir 67,9 TWh med
+  systemSDP (faktisk 65,9).
+- Regelen med normalfylling (`simuler_iterativt`) ga SE4 vannverdier på opptil ca. 3000 EUR/MWh i enkelttimer.
+  Nå har også regelen tak på justeringen (1/3–3 × forventet pris, `sonemodell.MAKS_JUSTERING`): høyst 369 EUR/MWh.
+  Uten Sverige slår taket aldri inn (resultatene er de samme som i sonemodell_2023.md), og med Sverige er prisene
+  uendret.
+
+Fortsatt mangler faktisk svensk tilsig for 2023 (krever svensk produksjon per område og fylling for 2023, som hentes nå).
+

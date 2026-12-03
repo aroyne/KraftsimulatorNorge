@@ -16,8 +16,8 @@ og fordeles på områder og på regulerbart/uregulert etter normal fordeling for
 
 Sverige (SE1–SE4, med sverige=True): forbruk, vind, kjernekraft og vannkraft for hele Sverige fra
 Energy-Charts, fordelt på områdene etter FRAM. Vannkraften fra data/vannkraft/sverige.yaml. Tilsiget
-har normal fordeling gjennom året, skalert til årets svenske vannkraftproduksjon (det finnes ennå
-ingen svensk magasinstatistikk i prosjektet; da antas magasinet å være like fullt ved slutten av året).
+har normal fordeling gjennom året, skalert til årets svenske vannkraftproduksjon (magasinet antas å
+være like fullt ved slutten av året). Normal- og startfylling fra ENTSO-Es magasinstatistikk.
 """
 
 from dataclasses import dataclass, field
@@ -257,11 +257,14 @@ def sverige(aar, tid):
     timer *= vann_aar / timer.sum().sum()
     reg = pd.DataFrame({o: timer[f"{o}_regulerbart"] for o in SVERIGE}, index=tid)
     ureg = pd.DataFrame({o: timer[f"{o}_uregulert"] for o in SVERIGE}, index=tid)
-    # Fylling: normalkurven i et norsk område med lignende magasin (vk.FYLLING_PROXY), start = normal
-    normal_no = vk.normalfylling(vk.nve_fylling(), tid)
-    normal = pd.DataFrame({o: normal_no[p] for o, p in vk.FYLLING_PROXY.items()}, index=tid)
-    fylling0 = normal.iloc[0]
+    # Fylling: ENTSO-Es magasinstatistikk per område (normal = median per uke over årene som er hentet),
+    # start = målt fylling ved årsskiftet. Mangler den: et norsk område med lignende magasin.
+    fylling = vk.fylling_alle()[SVERIGE]
+    normal = vk.normalfylling(fylling, tid)
+    for_start = fylling.loc[:f"{aar}-01-01"].dropna()
+    fylling0 = for_start.iloc[-1] if len(for_start) else normal.iloc[0]
     info = {"faktisk_produksjon_sverige": prod, "vannkraft_faktisk_sverige_TWh": vann_aar / 1e6,
+            "fylling_maalt_sverige": fylling.loc[f"{aar - 1}-12-25":f"{aar}-12-31"],
             "forbruk_sverige_TWh": fb.sum().sum() / 1e6}
     return dict(forbruk=fb, vind=vind, annet=annet, tilsig_reg=reg, tilsig_ureg=ureg, effekt=effekt,
                 magasin=magasin, fylling0=fylling0, normal=normal, info=info)

@@ -214,10 +214,8 @@ def beregn(pris, kap_reg, magasin_MWh, tilsig_reg, n_S=41, n_E=41, n_K=3, sykler
 
 def minstefylling(kvantil=0.0, utenom=None):
     """Kvantil av NVEs fyllingsgrad per uke (0–51) og område, over alle år unntatt «utenom»."""
-    from kraftnorge.vannkraft import FYLLING_PROXY, nve_fylling
-    f = nve_fylling()
-    for o, p in FYLLING_PROXY.items():  # svenske områder: foreløpig et norsk område med lignende magasin
-        f[o] = f[p]
+    from kraftnorge.vannkraft import fylling_alle
+    f = fylling_alle()
     if utenom is not None:
         f = f[f.index.year != utenom]
     uke = np.minimum((f.index.dayofyear - 1) // 7, UKER - 1)

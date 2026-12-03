@@ -39,7 +39,8 @@ python verktoy/figur_tilsig.py         # figur i notater/figurer/
 python verktoy/sjekk_tilsig.py         # kontroll mot energibalanse (SSB + NVE)
 python verktoy/kalibrer_magasin.py     # skalering til NVE og kalibrering mot magasinfylling
 python verktoy/hent_entsoe.py --test   # sjekk ENTSO-E-nøkkelen (entsoe_token.txt, se under)
-python verktoy/hent_entsoe.py 2023     # priser, forbruk, produksjon, flyt, magasin per område → data/entsoe/
+python verktoy/hent_entsoe.py 2023     # priser, forbruk, produksjon, flyt, magasin for NO1–NO5 og SE1–SE4 → data/entsoe/
+python verktoy/hent_entsoe.py 2023 --land sverige   # bare de svenske områdene (flettes inn)
 python verktoy/hent_energy_charts.py 2023   # (midlertidig) priser, produksjon og utveksling for Norge og Sverige, bare intern bruk → data/privat/
 python verktoy/valider_2023.py         # kjør sonemodellen for 2023 og sammenlign → data/privat/
 python verktoy/valider_2023.py --sdp   # samme, med vannverdikurver fra SDP (eksperimentelt)

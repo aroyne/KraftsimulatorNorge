@@ -6,7 +6,7 @@ Hver time klareres markedet som et lite LP-problem (minimer kostnaden for å dek
   - Vind, uregulert vannkraft og annen fast produksjon byr inn til (nesten) null.
     Det som ikke kan brukes, går tapt (avkorting / flomtap).
   - Regulert vannkraft byr inn til vannverdien:
-        vannverdi = referansepris × exp(−(fylling − normalfylling) / σ)
+        vannverdi = referansepris × exp(−(fylling − normalfylling) / σ),  faktoren exp(…) mellom 1/3 og 3
     der referanseprisen er forventet pris i området de neste ukene (se simuler_iterativt). Lav fylling → vannet er mer verdt → mindre produksjon nå.
   - Nabolandene har en prisfunksjon rundt det som faktisk skjedde den timen:
         pris = faktisk pris − β × (eksport fra Norge − faktisk eksport)
@@ -29,6 +29,10 @@ PRISTAK = 4000.0  # EUR/MWh: kostnad for udekket forbruk (som Nord Pool)
 HORISONT_UKER = 4  # hvor langt fram vannkraftprodusentene ser når de verdsetter vannet (testet 4–52)
 SIGMA = 0.1  # følsomhet for avvik fra normal fylling (testet 0,05–0,4)
 BETA = 0.02  # EUR/MWh per MW: prisendring i nabolandet per MW ekstra eksport (testet 0–0,1)
+# Vannverdien er høyst MAKS_JUSTERING ganger (og minst 1/MAKS_JUSTERING av) referansen: forventet pris
+# (regelen med normalfylling) eller systemets vannverdi (systemsdp). Uten tak kan et lite magasin som er
+# langt fra normalkurven (f.eks. SE4) få vannverdier på flere tusen EUR/MWh.
+MAKS_JUSTERING = 3.0
 
 
 def forventning(p, uker=HORISONT_UKER):
@@ -88,7 +92,8 @@ def simuler_iterativt(d, sigma=SIGMA, beta=BETA, uker=HORISONT_UKER, alfa=0.0, i
     return res
 
 
-def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=12, vannverdier=None, laast=None):
+def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=12, vannverdier=None, laast=None,
+            systemverdi=None):
     """Ett år, time for time.
 
     pref: forventet pris per område (DataFrame) eller None (nabolandenes referansepris for alle).
@@ -99,6 +104,8 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     laast: område → regulert produksjon (MW per time) som må produseres (byr til −50 EUR/MWh,
           uten hensyn til magasinet).
           Brukes til å måle hvordan prisen svarer på områdets produksjon (vannverdi.prisrespons).
+    systemverdi: vannverdikurver for hele systemet fra kraftnorge.systemsdp. Hvert område byr inn til
+          systemets vannverdi, justert for om det er fullere eller tommere enn systemet (se systemsdp).
     """
     n = len(d.tid)
     Z = len(d.omraader)
@@ -164,6 +171,10 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     if vannverdier is not None:
         uke = np.minimum((d.tid.dayofyear.values - 1) // 7, 51)
         tabeller = [vannverdier[o] for o in d.omraader]
+    if systemverdi is not None:
+        uke = np.minimum((d.tid.dayofyear.values - 1) // 7, 51)
+        Msys = Mmaks.sum()
+        norm_sys = (norm * Mmaks).sum(axis=1) / Msys
     b_eq = np.zeros(Z + N)
     b_eq[Z:] = x_min
 
@@ -175,8 +186,15 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
         flom = np.maximum(M - Mmaks, 0.0)
         M = M - flom
         f = M / Mmaks
-        if vannverdier is None:
-            vv = np.maximum(pref[t] * np.exp(-(f - norm[t]) / sigma), vannverdi_min)
+        if systemverdi is not None:
+            from kraftnorge.systemsdp import oppslag
+            f_sys = M.sum() / Msys
+            v0 = oppslag(systemverdi, uke[t], M.sum())
+            avvik = np.clip(-((f - norm[t]) - (f_sys - norm_sys[t])) / sigma, -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))
+            vv = np.maximum(v0 * np.exp(avvik), vannverdi_min)
+        elif vannverdier is None:
+            avvik = np.clip(-(f - norm[t]) / sigma, -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))
+            vv = np.maximum(pref[t] * np.exp(avvik), vannverdi_min)
         else:
             vv = np.array([max(np.interp(M[z], S_, VV_[uke[t], kl[uke[t]]]), vannverdi_min)
                            for z, (S_, VV_, kl) in enumerate(tabeller)])

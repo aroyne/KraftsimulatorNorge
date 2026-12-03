@@ -133,9 +133,13 @@ def main():
     # --- Figur 2: magasinfylling ---------------------------------------------
     fig, akser = plt.subplots(1, len(O), figsize=(3 * len(O), 3.4), sharey=True)
     for ax, o in zip(akser, O):
-        ax.plot(d.normal[o] * 100, color=GRAA, lw=0.8, label="Normal" if o in OMRAADER else "Normal (norsk proxy)")
+        ax.plot(d.normal[o] * 100, color=GRAA, lw=0.8, label="Normal")
         if o in nve:
-            ax.plot(nve[o] * 100, color=BLAA, label="NVE (målt)")
+            ax.plot(nve[o] * 100, color=BLAA, label="Målt (NVE / ENTSO-E)")
+        elif "fylling_maalt_sverige" in d.info and o in d.info["fylling_maalt_sverige"]:
+            se = d.info["fylling_maalt_sverige"][o].dropna()
+            se.index = se.index.tz_localize("Etc/GMT-1")
+            ax.plot(se * 100, color=BLAA)
         ax.plot(r.fylling[o] * 100, color=ORANSJE, label="Modell")
         ax.set_title(o)
         ax.set_ylim(0, 100)

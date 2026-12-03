@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from kraftnorge import DATA, OMRAADER
+from kraftnorge import DATA, OMRAADER, SVERIGE
 
 
 def omraadeparametre():
@@ -13,10 +13,43 @@ def omraadeparametre():
         return yaml.safe_load(f)
 
 
-# Svensk magasinstatistikk per område er ikke lastet ned ennå (kommer med ENTSO-E). Til da brukes
-# fyllingskurven i et norsk område med lignende magasin og tilsig: Norrland (SE1, SE2) har store
-# magasiner med snøsmelting som NO4; SE3 og SE4 har små magasiner og tidligere vårflom som NO1.
+# Reserve hvis svensk magasinstatistikk fra ENTSO-E mangler (verktoy/hent_entsoe.py --land sverige
+# --bare magasin): fyllingskurven i et norsk område med lignende magasin. Passer dårlig, særlig for
+# SE4, som er regnstyrt og fullest om vinteren (se notater/sverige.md).
 FYLLING_PROXY = {"SE1": "NO4", "SE2": "NO4", "SE3": "NO1", "SE4": "NO1"}
+
+
+def entsoe_fylling_sverige():
+    """Ukentlig fyllingsgrad (0–1) for SE1–SE4 fra ENTSO-E (data/entsoe/<år>/magasin.csv), alle år som
+    er hentet. Fyllingsgraden regnes mot magasinene i data/vannkraft/sverige.yaml (FRAM), slik at den
+    passer med modellen. None hvis ingen data er hentet."""
+    deler = []
+    for f in sorted((DATA / "entsoe").glob("*/magasin.csv")):
+        m = pd.read_csv(f, index_col=0)
+        if not set(SVERIGE) <= set(m.columns):
+            continue
+        m.index = pd.to_datetime(m.index, utc=True).tz_convert("Etc/GMT-1").tz_localize(None).normalize()
+        deler.append(m[SVERIGE].dropna())
+    if not deler:
+        return None
+    m = pd.concat(deler)
+    m = m[~m.index.duplicated()].sort_index()  # hvert år hentes med to ukers margin: årsskiftene overlapper
+    with open(DATA / "vannkraft" / "sverige.yaml") as f:
+        par = yaml.safe_load(f)
+    kap = pd.Series({o: par[o]["magasin_TWh"] * 1e6 for o in SVERIGE})
+    return (m / kap).clip(upper=1.0)
+
+
+def fylling_alle():
+    """Ukentlig fyllingsgrad for NO1–NO5 (NVE) og SE1–SE4 (ENTSO-E, ellers norsk reserve)."""
+    f = nve_fylling()
+    se = entsoe_fylling_sverige()
+    if se is None:
+        print("Advarsel: mangler svensk magasinstatistikk fra ENTSO-E; bruker norske områder som reserve")
+        for o, p in FYLLING_PROXY.items():
+            f[o] = f[p]
+        return f
+    return f.join(se, how="outer")
 
 
 def nve_fylling():
