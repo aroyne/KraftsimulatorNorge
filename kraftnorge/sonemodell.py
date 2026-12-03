@@ -104,8 +104,9 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     laast: område → regulert produksjon (MW per time) som må produseres (byr til −50 EUR/MWh,
           uten hensyn til magasinet).
           Brukes til å måle hvordan prisen svarer på områdets produksjon (vannverdi.prisrespons).
-    systemverdi: vannverdikurver for hele systemet fra kraftnorge.systemsdp. Hvert område byr inn til
-          systemets vannverdi, justert for om det er fullere eller tommere enn systemet (se systemsdp).
+    systemverdi: vannverdikurver fra kraftnorge.systemsdp (beregn: ett magasin, beregn2: nord og sør).
+          Hvert område byr inn til vannverdien i sin region, justert for om det er fullere eller tommere
+          enn regionen (se systemsdp).
     """
     n = len(d.tid)
     Z = len(d.omraader)
@@ -172,9 +173,12 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
         uke = np.minimum((d.tid.dayofyear.values - 1) // 7, 51)
         tabeller = [vannverdier[o] for o in d.omraader]
     if systemverdi is not None:
+        from kraftnorge.systemsdp import vannverdi_regioner
         uke = np.minimum((d.tid.dayofyear.values - 1) // 7, 51)
-        Msys = Mmaks.sum()
-        norm_sys = (norm * Mmaks).sum(axis=1) / Msys
+        reg_liste = systemverdi.get("regioner", [list(d.omraader)])
+        ri = np.array([next(j for j, R in enumerate(reg_liste) if o in R) for o in d.omraader])  # region per område
+        Mreg = np.array([Mmaks[ri == j].sum() for j in range(len(reg_liste))])
+        norm_reg = np.stack([(norm[:, ri == j] * Mmaks[ri == j]).sum(axis=1) / Mreg[j] for j in range(len(reg_liste))], axis=1)
     b_eq = np.zeros(Z + N)
     b_eq[Z:] = x_min
 
@@ -187,10 +191,10 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
         M = M - flom
         f = M / Mmaks
         if systemverdi is not None:
-            from kraftnorge.systemsdp import oppslag
-            f_sys = M.sum() / Msys
-            v0 = oppslag(systemverdi, uke[t], M.sum())
-            avvik = np.clip(-((f - norm[t]) - (f_sys - norm_sys[t])) / sigma, -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))
+            S_reg = np.array([M[ri == j].sum() for j in range(len(Mreg))])
+            v0 = vannverdi_regioner(systemverdi, uke[t], S_reg)[ri]
+            f_reg = (S_reg / Mreg)[ri]
+            avvik = np.clip(-((f - norm[t]) - (f_reg - norm_reg[t][ri])) / sigma, -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))
             vv = np.maximum(v0 * np.exp(avvik), vannverdi_min)
         elif vannverdier is None:
             avvik = np.clip(-(f - norm[t]) / sigma, -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))

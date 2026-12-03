@@ -156,11 +156,39 @@ d = inndata.lag(2023, med_sverige=True)
 r = sm.simuler(d, systemverdi=systemsdp.beregn(d))
 ```
 
+## To magasiner (nord og sør)
+
+> Kode: `systemsdp.beregn2` (eksperimentell, ca. 30 s). Brukes som `sm.simuler(d, systemverdi=systemsdp.beregn2(d))`.
+
+Systemet deles i to regioner med hvert sitt magasin, sin egen prisdannelse og en overføringsgrense mellom dem.
+Ukas verdi er W(E_nord, E_sør) = maks over τ [W_nord(E_nord − τ) + W_sør(E_sør + τ)], der τ er energien som går fra nord
+til sør i løpet av uka. Finland deles mellom regionene etter linjekapasiteten. SDP-en har fyllingen i nord og i sør som
+tilstand (21 × 21 nivåer) og gir to vannverdier. I timemodellen byr hvert område inn til vannverdien i sin region.
+
+| Nord-region | Overføring nord→sør | Pris NO4 / SE2 / NO2 | Systempris |
+|---|---|---|---|
+| Faktisk | | 30 / 40 / 79 | 55,3 |
+| Ett magasin | | 55 / 57 / 64 | 60,4 |
+| NO3, NO4, SE1, SE2 | 8600 MW | 56 / 57 / 59 | 58,2 |
+| NO3, NO4 | 2850 MW | 60 / 60 / 65 | 62,5 |
+| NO4, SE1, SE2 | 9500 MW | 56 / 57 / 59 | 58,1 |
+
+**Det hjelper ikke.** Vannverdiene i nord og sør blir nesten like (1–2 EUR/MWh forskjell ved lik fylling), og nord blir
+ikke billigere. Bare når fyllingen er svært ulik (f.eks. nord 80 %, sør 40 % i uke 17: 5 mot 26 EUR/MWh) skiller de seg.
+
+Grunnen: nord (NO3, NO4, SE1, SE2) har et overskudd på ca. 51 TWh/år, mens kapasiteten ut av regionen tilsvarer ca. 90 TWh/år.
+Med fri fordeling av produksjonen over uka kan nord legge vannkraften i timene der linjene er ledige, og vannet er sjelden
+«fanget» en hel uke. Med NO3 og NO4 alene jevner underskuddet i NO3 ut overskuddet i NO4.
+
+I virkeligheten var nord mye billigere. Modellen treffer hvor ofte det er prisforskjell mellom SE2 og SE3 (22 % mot 23 % av
+timene), men forskjellen blir for liten når den først oppstår. En mulig forklaring er at kapasitetene i FRAM (f.eks. SE2→SE3
+7300 MW) er høyere enn det som faktisk var tilgjengelig i 2023. Det kan sjekkes mot ENTSO-Es fysiske flyt per linje.
+
 ## Neste steg (forslag)
 
-1. **To magasiner (nord og sør)** med en overføringsgrense mellom dem: NO3, NO4, SE1 og SE2 mot NO1, NO2, NO5, SE3 og SE4.
-   Det er den viktigste forbedringen, fordi den gir nord lavere og sør høyere vannverdier. Det krever en SDP med to
-   magasiner (fylling i nord × fylling i sør), som er tyngre, men overkommelig med grovere rutenett.
+1. **Sjekke kapasitetene mellom områdene** mot ENTSO-Es fysiske flyt per linje for 2023 (største flyt som faktisk gikk,
+   og hvor ofte linjene var fulle). Er de lavere enn i FRAM, forklarer det trolig mye av forskjellen mellom nord og sør, og
+   da kan også `beregn2` bli nyttig.
 2. **Myk nedre grense** på magasinet (straff som øker når fyllingen går under historisk minimum), kalibrert mot NVE.
 3. **Faktisk svensk tilsig for 2023** fra ENTSO-E (produksjon og fylling per område), i stedet for et normalår.
 4. **Vær i alle ledd:** vind og forbruk per værår (FRAM har serier for 1991–2020), ikke bare tilsig. Et vått år er ofte

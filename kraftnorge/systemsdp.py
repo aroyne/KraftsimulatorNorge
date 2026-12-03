@@ -151,3 +151,192 @@ def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfyll
 def oppslag(tabell, uke, S_sys):
     w = min(uke, UKER - 1)
     return float(np.interp(S_sys, tabell["S"], tabell["VV"][w, tabell["klasse"][w]]))
+
+
+# ---------------------------------------------------------------------------------------------------
+# To magasiner: nord og sør
+# ---------------------------------------------------------------------------------------------------
+#
+# Med ett samlet magasin ser ikke SDP-en at vannet i nord er «fanget» bak flaskehalsene. Her deles
+# systemet i to regioner med hvert sitt magasin, sin egen prisdannelse og en overføringsgrense mellom dem.
+#
+# Ukas verdi for produksjon (E_nord, E_sør):
+#     W(E_nord, E_sør) = maks over τ  [ W_nord(E_nord − τ) + W_sør(E_sør + τ) ]
+# der τ er energien som går fra nord til sør i løpet av uka (−C_sn·timer ≤ τ ≤ C_ns·timer), og W_R er
+# regionens verdikurve (som i verdikurver), med sitt eget forbruk og sine egne utenlandsforbindelser.
+# I W_R kan «vannkraften» være negativ ned til −C_ut (regionen sender kraft til den andre regionen, f.eks.
+# vind- eller flomoverskudd i nord) og større enn turbinkapasiteten med inntil C_inn (kraft fra den andre
+# regionen dekker forbruket). Overføringen fordeles dermed fritt på ukas timer innenfor kapasiteten.
+#
+# SDP-en har tilstand (fylling nord, fylling sør, tilsigsklasse for hele systemet) og gir to vannverdier:
+# ∂V/∂S_nord og ∂V/∂S_sør.
+
+NORD = ["NO3", "NO4", "SE1", "SE2"]
+
+
+def standardregioner(d):
+    nord = [o for o in d.omraader if o in NORD]
+    sor = [o for o in d.omraader if o not in NORD]
+    return {"nord": nord, "sør": sor}
+
+
+def overforing(d, nord, sor):
+    """Kapasitet (MW) fra nord til sør og fra sør til nord, summert over linjene mellom regionene."""
+    c_ns = c_sn = 0.0
+    for _, r in d.linjer.iterrows():
+        if r["fra"] in nord and r["til"] in sor:
+            c_ns, c_sn = c_ns + r["kap_fram"], c_sn + r["kap_tilbake"]
+        elif r["fra"] in sor and r["til"] in nord:
+            c_ns, c_sn = c_ns + r["kap_tilbake"], c_sn + r["kap_fram"]
+    return c_ns, c_sn
+
+
+def region_naboer(d, omr):
+    """Utenlandsforbindelser for en region: (pris, faktisk eksport, eks, imp) for nabolandene regionen har
+    linjer til. Har flere regioner linjer til samme land (Finland), deles den faktiske eksporten etter
+    kapasiteten i den retningen flyten går."""
+    ut = d.linjer[~d.linjer["til"].isin(d.omraader)]
+    alle_eks = ut.groupby("til")["kap_fram"].sum()
+    alle_imp = ut.groupby("til")["kap_tilbake"].sum()
+    mine = ut[ut["fra"].isin(omr)]
+    nabo = sorted(mine["til"].unique())
+    if not nabo:
+        return np.zeros((len(d.tid), 0)), np.zeros((len(d.tid), 0)), np.zeros(0), np.zeros(0)
+    eks = mine.groupby("til")["kap_fram"].sum().reindex(nabo).values
+    imp = mine.groupby("til")["kap_tilbake"].sum().reindex(nabo).values
+    x0 = d.naboeksport[nabo].values
+    andel_ut = eks / alle_eks.reindex(nabo).values
+    andel_inn = imp / alle_imp.reindex(nabo).values
+    x0 = np.where(x0 >= 0, x0 * andel_ut, x0 * andel_inn)
+    return d.nabopriser[nabo].values, x0, eks, imp
+
+
+def _region_kurver(fast, pc, x0, eks, imp, q_lo, q_hi, ureg_uke, E_grid, beta, n_lam=200):
+    """W[w, E] for én region og én tilsigsserie. q_lo ≤ q ≤ q_hi per time (se forklaringen over).
+    E_grid må dekke [q_lo·timer, q_hi·timer]; under E(λ = pristak) er kraften verdt pristaket."""
+    n = len(fast)
+    W = np.zeros((UKER, len(E_grid)))
+    topp = (pc.max() + beta * (eks + imp).max()) if pc.shape[1] else 500.0
+    lam = np.concatenate([[PRISTAK], np.linspace(topp, 0.0, n_lam)])
+    for w in range(UKER):
+        h = _uke(w, n)
+        timer = h.stop - h.start
+        r = fast[h] - ureg_uke[w] / timer
+        if pc.shape[1]:
+            x = np.clip(x0[h][None] + (pc[h][None] - lam[:, None, None]) / beta, -imp, eks).sum(axis=2)
+        else:
+            x = np.zeros((len(lam), timer))
+        q = np.clip(r[None] + x, q_lo, q_hi)
+        E = q.sum(axis=1)
+        E_lo = q_lo * timer
+        Wk = np.concatenate([[0.0], (E[0] - E_lo) * PRISTAK
+                             + np.concatenate([[0.0], np.cumsum(0.5 * (lam[1:] + lam[:-1]) * np.diff(E))])])
+        Ek = np.concatenate([[E_lo], E])
+        Ek, idx = np.unique(Ek, return_index=True)
+        Wk = Wk[idx]
+        W[w] = np.interp(E_grid, Ek, Wk, left=-1e12)  # under E_lo: umulig
+    return W
+
+
+def _bilin(V, S1, S2, x1, x2):
+    """Bilineær interpolasjon i V (n1 × n2) på jevne rutenett S1, S2. x1, x2: arrays med samme form."""
+    d1, d2 = S1[1] - S1[0], S2[1] - S2[0]
+    f1 = np.clip((x1 - S1[0]) / d1, 0, len(S1) - 1 - 1e-9)
+    f2 = np.clip((x2 - S2[0]) / d2, 0, len(S2) - 1 - 1e-9)
+    i1, i2 = f1.astype(int), f2.astype(int)
+    a1, a2 = f1 - i1, f2 - i2
+    return ((1 - a1) * (1 - a2) * V[i1, i2] + a1 * (1 - a2) * V[i1 + 1, i2]
+            + (1 - a1) * a2 * V[i1, i2 + 1] + a1 * a2 * V[i1 + 1, i2 + 1])
+
+
+def beregn2(d, regioner=None, beta=0.02, n_S=21, n_E=21, n_tau=31, n_K=3, sykler=4, logg=False):
+    """Vannverdier for to regioner (nord og sør). Returnerer dict med regionene, S-rutenett,
+    VV (52 × n_K × n_S × n_S × 2: vannverdi i nord og sør) og klassene i året som simuleres."""
+    import time
+    t0 = time.time()
+    reg_ = regioner or standardregioner(d)
+    navn = list(reg_)
+    omr = [reg_[k] for k in navn]
+    scen = tilsigsscenarier()
+    n = len(d.tid)
+    c_ns, c_sn = overforing(d, *omr)
+    tilsig = [sum(scen[o]["reg"] for o in R) for R in omr]  # (år × 52) per region
+    ureg = [sum(scen[o]["ureg"] for o in R) for R in omr]
+    Y = tilsig[0].shape[0]
+    Smaks = [float(d.magasin[R].sum()) for R in omr]
+    eff = [float(d.effekt[R].sum()) for R in omr]
+    S = [np.linspace(0, Sm, n_S) for Sm in Smaks]
+    maks_t = n - (UKER - 1) * 168  # lengste uke (siste)
+    # Overføring: nord sender (q_lo = −c_ns) og tar imot (q_hi + c_sn); sør motsatt
+    q_lo = [-c_ns, -c_sn]
+    q_hi = [eff[0] + c_sn, eff[1] + c_ns]
+    Wgrid = [np.linspace(q_lo[i] * maks_t, q_hi[i] * maks_t, 4 * n_E) for i in range(2)]
+    Edec = [np.linspace(0, eff[i] * maks_t, n_E) for i in range(2)]  # beslutning: regionens vannkraft
+    if logg:
+        print(f"  systemSDP, to regioner: {', '.join(f'{k} {Sm / 1e6:.0f} TWh' for k, Sm in zip(navn, Smaks))}; "
+              f"overføring {navn[0]}→{navn[1]} {c_ns:.0f} MW, tilbake {c_sn:.0f} MW", flush=True)
+
+    # Ukas verdi W2[y, w, iN, iS]
+    fast = [(d.forbruk[R] - d.vind[R] - d.annet[R]).sum(axis=1).values for R in omr]
+    nab = [region_naboer(d, R) for R in omr]
+    W2 = np.zeros((Y, UKER, n_E, n_E))
+    for y in range(Y):
+        WR = [_region_kurver(fast[i], *nab[i], q_lo[i], q_hi[i], ureg[i][y], Wgrid[i], beta) for i in range(2)]
+        for w in range(UKER):
+            timer = (n - w * 168) if w == UKER - 1 else 168
+            tau = np.linspace(-c_sn * timer, c_ns * timer, n_tau)
+            a = np.interp(Edec[0][:, None] - tau[None], Wgrid[0], WR[0][w], left=-1e12)  # (nE, nτ)
+            b = np.interp(Edec[1][:, None] + tau[None], Wgrid[1], WR[1][w], left=-1e12)
+            W2[y, w] = (a[:, None, :] + b[None, :, :]).max(axis=2)
+    if logg:
+        print(f"  ukeverdier ferdig ({time.time() - t0:.0f} s)", flush=True)
+
+    # SDP
+    K, grenser = klasser(tilsig[0] + tilsig[1], n_K=n_K)
+    SN, SS = np.meshgrid(S[0], S[1], indexing="ij")  # tilstander (nS × nS)
+    V = np.zeros((n_K, n_S, n_S))
+    for syklus in range(sykler):
+        VV = np.zeros((UKER, n_K, n_S, n_S, 2))
+        for w in range(UKER - 1, -1, -1):
+            dV = np.stack([np.gradient(V, S[0], axis=1), np.gradient(V, S[1], axis=2)], axis=-1)
+            Vny = np.zeros((n_K, n_S, n_S))
+            for i in range(n_K):
+                aar = np.where(K[:, w - 1] == i)[0]
+                for y in aar:
+                    tN = SN + tilsig[0][y, w]
+                    tS = SS + tilsig[1][y, w]
+                    # (tilstand nN, nS) × (beslutning eN, eS)
+                    EN = Edec[0][None, None, :, None]
+                    ES = Edec[1][None, None, None, :]
+                    ok = (EN <= tN[:, :, None, None]) & (ES <= tS[:, :, None, None])
+                    sN = np.minimum(tN[:, :, None, None] - EN, Smaks[0])
+                    sS = np.minimum(tS[:, :, None, None] - ES, Smaks[1])
+                    verdi = W2[y, w][None, None] + _bilin(V[K[y, w]], S[0], S[1], sN, sS)
+                    verdi = np.where(ok, verdi, -np.inf)
+                    Vny[i] += verdi.reshape(n_S, n_S, -1).max(axis=2)
+                    VV[w, i] += dV[K[y, w]]
+                Vny[i] /= len(aar)
+                VV[w, i] /= len(aar)
+            V = Vny
+        if syklus < sykler - 1:
+            V = V - V.max()
+        if logg:
+            print(f"  syklus {syklus + 1} ferdig ({time.time() - t0:.0f} s)", flush=True)
+
+    uke = np.minimum((d.tid.dayofyear.values - 1) // 7, UKER - 1)
+    O = omr[0] + omr[1]
+    aaret = np.bincount(uke, weights=d.tilsig_reg[O].sum(axis=1).values, minlength=UKER)[None, :]
+    Ka, _ = klasser(aaret, grenser)
+    return {"regioner": omr, "navn": navn, "S": S, "VV": np.maximum(VV, 0.0), "klasse": np.roll(Ka[0], 1)}
+
+
+def vannverdi_regioner(tabell, uke, S_reg):
+    """Vannverdi (EUR/MWh) per region for en uke og fylling per region (MWh).
+    Virker både for ett magasin (beregn) og to (beregn2)."""
+    w = min(uke, UKER - 1)
+    k = tabell["klasse"][w]
+    if "regioner" not in tabell:
+        return np.array([float(np.interp(S_reg[0], tabell["S"], tabell["VV"][w, k]))])
+    S1, S2 = tabell["S"]
+    x1, x2 = np.array([S_reg[0]]), np.array([S_reg[1]])
+    return np.array([float(_bilin(tabell["VV"][w, k, :, :, j], S1, S2, x1, x2)[0]) for j in range(2)])
