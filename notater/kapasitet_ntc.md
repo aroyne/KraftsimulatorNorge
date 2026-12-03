@@ -164,6 +164,27 @@ full produksjon til ingenting ved én pris. Er området nesten isolert (NO3 med 
 - Januar i NO3 er fortsatt for dyr (82–94 bare Norge, 114–144 med Sverige, mot 65), men mye bedre enn 172–251 før.
 - Spredningen er et nytt fritt parameter. 0,5–0,7 er best for 2023; det bør sjekkes mot et annet år før det låses.
 
+### Kontroll mot 2022
+
+2022 var et ekstremt år: Sør-Norge 192–211 EUR/MWh, NO3/NO4 42/24, Tyskland 235. Snitt avvik i månedspris (EUR/MWh):
+
+| Variant | Bare Norge, FRAM | Bare Norge, NTC | Sverige, FRAM | Sverige, NTC |
+|---|---|---|---|---|
+| Egen pris som forventning (gammel) | 75,8 | 83,0 | 122,4 | 126,3 |
+| Regionens pris (standard) | 75,8 | 82,9 | 122,6 | 123,1 |
+| Budkurve, spredning 0,3 | 72,2 | 77,2 | 125,2 | 121,6 |
+| Budkurve, spredning 0,5 | 69,5 | 73,2 | 126,4 | 120,8 |
+| Budkurve, spredning 0,7 | **66,0** | **70,5** | 126,9 | **120,5** |
+
+- **Budkurven er bedre også i 2022** i tre av fire tilfeller, og i samme retning som i 2023 (0,5–0,7 best). Med Sverige
+  og FRAM-kapasitet blir den litt verre.
+- Med bare Norge og NTC treffer nord godt: NO3/NO4 43/30 mot 42/24. Sør-Norge blir for billig (167–179 mot 192–211).
+- **Men avvikene er store uansett variant (70–127), og de har en annen årsak:** tilsiget. Modellens magasin i NO2 er
+  20 prosentpoeng fullere enn NVEs gjennom sommeren og høsten (73 mot 50 % i august). Fra oktober er NO2 da over normalen,
+  vannverdien faller, og prisen blir 13–44 mot faktisk 109–257. Tilsiget regnes fra en energibalanse for hele landet,
+  fordelt på områdene etter normal andel. I 2022 var sør svært tørt og nord vått, så sør får for mye tilsig.
+- Med Sverige blir nord altfor dyrt (NO3/NO4/SE1/SE2 109–146 mot 24–62). Sverige-delen er ikke laget for et år som 2022.
+
 ## Svenske linjer: flyt og NTC
 
 Kapasitetssjekken med svensk flyt (`sjekk_kapasitet.py 2023`):
@@ -186,8 +207,10 @@ Kapasitetssjekken med svensk flyt (`sjekk_kapasitet.py 2023`):
 
 ## Neste steg (forslag)
 
-1. **Budkurve som standard?** Sjekk spredningen (0,5–0,7) mot et annet år, og prøv budkurven med systemSDP-en.
-2. **Faktisk svensk tilsig for 2023** (produksjon og fylling per område fra ENTSO-E, nå hentet). Det kan forklare noe av
+1. **Budkurve som standard** (spredning 0,5–0,7, bedre i både 2023 og 2022), og prøv den med systemSDP-en.
+2. **Tilsig per område fra faktisk produksjon:** tilsig_o = produksjon_o + endring i magasin_o, med produksjon per område
+   fra ENTSO-E (finnes for 2023, kan hentes for 2022). Det er det som mangler for å gjenskape 2022.
+3. **Faktisk svensk tilsig for 2023** (produksjon og fylling per område fra ENTSO-E, nå hentet). Det kan forklare noe av
    prisnivået i Norrland.
-3. **Sesongen i systemSDP:** prisforventning for neste år (`neste_aar`) og en myk nedre grense på magasinet, se
+4. **Sesongen i systemSDP:** prisforventning for neste år (`neste_aar`) og en myk nedre grense på magasinet, se
    [systemsdp.md](systemsdp.md).

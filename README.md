@@ -20,6 +20,7 @@ Bygger på erfaringene fra [KraftsystemSimulator](../KraftsystemSimulator) (Ener
 
 ## Notater
 
+- **[Slik virker modellen (flytskjema)](notater/modell_flytskjema.md)**: datagrunnlag, vannverdier og markedsoppgjøret time for time
 - [FRAM-datasettet (NVE)](notater/fram_datasett.md): åpent datasett for Nord-Europa, CC BY 4.0
 - [ODIN (KTH)](notater/odin.md): åpen nordisk dispatchmodell i Python
 - [Vannkraft per prisområde](notater/vannkraft_per_omraade.md): FRAM samlet og sammenlignet med NVE

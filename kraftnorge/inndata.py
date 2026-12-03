@@ -111,7 +111,7 @@ def forbruk_fram(aar, tid, omraader=OMRAADER):
     with h5py.File(FRAM / "db50_demand/Demand.Consumers.profiles.h5") as h:
         idx = pd.to_datetime([x.decode() for x in h["common_index"][:]])
         prof = {k: h["vectors"][k][:] for k in h["vectors"]}
-    kol = str(aar) if str(aar) in kap.columns else int(aar)
+    kol = _kolonne(kap, aar)  # nivået skaleres til faktisk forbruk i lag()
     ut = {}
     for o in omraader:
         deler = [(f"{o}_{x}_cap", f"{o}_{x}_profile") for x in ["buildings", "industry", "other"]]
@@ -125,13 +125,20 @@ def forbruk_fram(aar, tid, omraader=OMRAADER):
     return pd.DataFrame(ut, index=tid)
 
 
+def _kolonne(kap, aar):
+    """FRAM-kolonnen for et år: året selv, ellers nærmeste år (FRAM har 2021, 2023, 2025, …), det senere ved
+    likt avstand. For 2022 gir det 2023: i 2021-kolonnen er kablene til DE-LU og GB ikke med, men de gikk
+    hele 2022. Kolonnenavnene kan være tall eller tekst."""
+    aarstall = {int(k): k for k in kap.columns if str(k).isdigit()}
+    return aarstall[min(aarstall, key=lambda a: (abs(a - aar), -a))]
+
+
 def linjer_fram(aar, omraader=OMRAADER):
     """Alle forbindelser som berører områdene i modellen. Modellområdet står først (fra); mellom to
     modellområder står det først som kommer først i listen (norsk side før svensk)."""
     t = _fram("db60_transmission/Transmission.Grid.xlsx")
     kap = _fram("db60_transmission/Transmission.Grid.capacity.xlsx").set_index("ID")
-    kol = aar if aar in kap.columns else str(aar)
-    t["kap"] = t["Capacity"].map(kap[kol])
+    t["kap"] = t["Capacity"].map(kap[_kolonne(kap, aar)])
     no = t[t["FromNode"].isin(omraader) | t["ToNode"].isin(omraader)]
     rekkef = lambda x: (omraader.index(x) if x in omraader else len(omraader), x)  # noqa: E731
     rader = {}
@@ -162,7 +169,7 @@ def termisk_fordeling():
 
 def vindkapasitet(aar):
     kap = _fram("db10_wind/Wind.Generators.capacity.xlsx").set_index("ID")
-    kol = aar if aar in kap.columns else 2023
+    kol = _kolonne(kap, aar)
     return pd.Series({o: kap.at[f"{o}_wind_onshore_stock_capacity", kol] for o in OMRAADER})
 
 
@@ -264,7 +271,7 @@ def sverige(aar, tid):
     fb = forbruk_fram(aar, tid, SVERIGE)
     fb *= prod["Load"].sum() / fb.sum().sum()
     kap = _fram("db10_wind/Wind.Generators.capacity.xlsx").set_index("ID")
-    kol = aar if aar in kap.columns else 2023
+    kol = _kolonne(kap, aar)
     vk_ = pd.Series({o: kap.at[f"{o}_wind_onshore_stock_capacity", kol] for o in SVERIGE})
     vind = pd.DataFrame({o: prod["Wind onshore"] * vk_[o] / vk_.sum() for o in SVERIGE}, index=tid)
     # Kjernekraft i SE3; sol, gass og «annet» (mest kraftvarme) etter forbruk
