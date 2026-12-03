@@ -1,0 +1,7 @@
+eksterne_data/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+data/privat/
+entsoe_token.txt
+data/entsoe/

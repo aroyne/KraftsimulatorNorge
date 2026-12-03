@@ -1,0 +1,47 @@
+# Vannkraft per prisområde, skalert til NVE og kalibrert mot magasinfylling.
+# Laget av verktoy/kalibrer_magasin.py. Tilsig: normalår 1991–2020.
+NO1:
+  effekt_MW: 3778.0
+  magasin_TWh: 6.0
+  tilsig_regulerbart_TWh: 10.0
+  tilsig_uregulert_TWh: 7.68
+  skalering_tilsig: 0.83
+  skalering_effekt: 1.001
+  terskel_regulerende_magasin: 0.05
+  sigma: 0.05
+NO2:
+  effekt_MW: 11585.0
+  magasin_TWh: 34.04
+  tilsig_regulerbart_TWh: 29.7
+  tilsig_uregulert_TWh: 16.92
+  skalering_tilsig: 0.942
+  skalering_effekt: 0.946
+  terskel_regulerende_magasin: 0.2
+  sigma: 0.4
+NO3:
+  effekt_MW: 4795.0
+  magasin_TWh: 8.92
+  tilsig_regulerbart_TWh: 12.91
+  tilsig_uregulert_TWh: 6.83
+  skalering_tilsig: 0.941
+  skalering_effekt: 0.961
+  terskel_regulerende_magasin: 0.1
+  sigma: 0.2
+NO4:
+  effekt_MW: 5519.0
+  magasin_TWh: 21.08
+  tilsig_regulerbart_TWh: 20.04
+  tilsig_uregulert_TWh: 4.12
+  skalering_tilsig: 0.926
+  skalering_effekt: 0.873
+  terskel_regulerende_magasin: 0.02
+  sigma: 1.0
+NO5:
+  effekt_MW: 8357.0
+  magasin_TWh: 17.39
+  tilsig_regulerbart_TWh: 25.19
+  tilsig_uregulert_TWh: 4.89
+  skalering_tilsig: 0.93
+  skalering_effekt: 0.879
+  terskel_regulerende_magasin: 0.0
+  sigma: 0.4

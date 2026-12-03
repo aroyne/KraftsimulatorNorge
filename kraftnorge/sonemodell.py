@@ -1,0 +1,266 @@
+"""
+Sonemodell for Norge: NO1–NO5 med utveksling, time for time.
+
+Hver time klareres markedet som et lite LP-problem (minimer kostnaden for å dekke forbruket):
+
+  - Vind, uregulert vannkraft og annen fast produksjon byr inn til (nesten) null.
+    Det som ikke kan brukes, går tapt (avkorting / flomtap).
+  - Regulert vannkraft byr inn til vannverdien:
+        vannverdi = referansepris × exp(−(fylling − normalfylling) / σ)
+    der referanseprisen er forventet pris i området de neste ukene (se simuler_iterativt). Lav fylling → vannet er mer verdt → mindre produksjon nå.
+  - Nabolandene har en prisfunksjon rundt det som faktisk skjedde den timen:
+        pris = faktisk pris − β × (eksport fra Norge − faktisk eksport)
+    Eksporterer Norge mer enn i virkeligheten, faller prisen der; importerer Norge mer, stiger den.
+    Med samme flyt som i virkeligheten får nabolandet sin faktiske pris.
+  - Mellom de norske områdene begrenser overføringskapasiteten (NTC) flyten.
+  - Prisen i hvert område er skyggeprisen på kraftbalansen (hva én MWh mer forbruk ville kostet).
+
+Regulert vannkraft og uregulert vannkraft deler turbinkapasiteten (effekt).
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import linprog
+
+
+PRISTAK = 4000.0  # EUR/MWh: kostnad for udekket forbruk (som Nord Pool)
+HORISONT_UKER = 4  # hvor langt fram vannkraftprodusentene ser når de verdsetter vannet (testet 4–52)
+SIGMA = 0.1  # følsomhet for avvik fra normal fylling (testet 0,05–0,4)
+BETA = 0.02  # EUR/MWh per MW: prisendring i nabolandet per MW ekstra eksport (testet 0–0,1)
+
+
+def forventning(p, uker=HORISONT_UKER):
+    """Forventet pris: snittet av prisen de neste «uker» ukene (framoverskuende glidende snitt).
+
+    Mot slutten av året kortes vinduet inn (for en årssimulering finnes ikke prisene etter året).
+    """
+    h = uker * 7 * 24
+    return p[::-1].rolling(h, min_periods=1).mean()[::-1]
+
+
+@dataclass
+class Resultat:
+    pris: pd.DataFrame
+    vann_reg: pd.DataFrame
+    vann_ureg: pd.DataFrame
+    vind_annet: pd.DataFrame
+    udekket: pd.DataFrame
+    fylling: pd.DataFrame
+    vannverdi: pd.DataFrame
+    flyt: pd.DataFrame  # MW, positiv i retning fra → til
+    flomtap: pd.DataFrame  # MW
+    avkortet: pd.DataFrame  # MW (vind/uregulert/annet som ikke ble brukt)
+    nabopris: pd.DataFrame  # EUR/MWh i nabolandene etter Norges handel
+
+
+def referansepris(d, uker=HORISONT_UKER):
+    """Forventet pris utenfor Norge: kapasitetsvektet snitt av nabolandene, framoverskuende snitt."""
+    ut = d.linjer[~d.linjer["til"].isin(d.omraader)]
+    vekt = ut.groupby("til")["kap_fram"].sum()
+    p = (d.nabopriser[vekt.index] * vekt).sum(axis=1) / vekt.sum()
+    return forventning(p, uker)
+
+
+def simuler_iterativt(d, sigma=SIGMA, beta=BETA, uker=HORISONT_UKER, alfa=0.0, iterasjoner=6, demping=0.5, logg=False):
+    """Vannverdiene bygger på forventet pris i hvert område. Forventningen hentes fra modellen selv:
+
+    1. Første runde: alle områder forventer nabolandenes pris (referansepris).
+    2. Deretter: hvert område forventer sitt eget simulerte framoverskuende snitt fra forrige runde
+       (dempet: ny = demping × gammel + (1 − demping) × simulert).
+    Gjentas til forventningene og resultatet henger sammen.
+
+    alfa: andel av forventningen som hentes fra nabolandenes framtidige priser (anker mot Europa);
+    resten er områdets egen simulerte pris.
+    """
+    p0 = referansepris(d, uker)
+    pref = pd.DataFrame({o: p0 for o in d.omraader}, index=d.tid)
+    for i in range(iterasjoner):
+        res = simuler(d, sigma=sigma, beta=beta, pref=pref)
+        res.pref = pref  # forventningen som ga dette resultatet (trengs for å gjenta kjøringen)
+        sim = forventning(res.pris.clip(lower=0), uker)
+        endring = float((sim - pref).abs().mean().mean())
+        if logg:
+            print(f"  runde {i + 1}: snittpris {res.pris.mean().round(1).to_dict()}, endring i forventning {endring:.1f}")
+        sim = (1 - alfa) * sim + alfa * pd.DataFrame({o: p0 for o in d.omraader}, index=d.tid)
+        pref = demping * pref + (1 - demping) * sim
+    return res
+
+
+def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=12, vannverdier=None, laast=None):
+    """Ett år, time for time.
+
+    pref: forventet pris per område (DataFrame) eller None (nabolandenes referansepris for alle).
+    beta: hvor mye prisen i et naboland endres per MW ekstra eksport fra Norge (EUR/MWh per MW),
+          regnet fra den faktiske flyten den timen. beta = 0: nabolandene er uendelig store markeder.
+    vannverdier: vannverdikurver fra kraftnorge.vannverdi (område → (S, VV)). Brukes i stedet for
+          regelen med normalfylling når de er gitt.
+    laast: område → regulert produksjon (MW per time) som må produseres (byr til −50 EUR/MWh,
+          uten hensyn til magasinet).
+          Brukes til å måle hvordan prisen svarer på områdets produksjon (vannverdi.prisrespons).
+    """
+    n = len(d.tid)
+    Z = len(d.omraader)
+    zi = {o: i for i, o in enumerate(d.omraader)}
+    L = d.linjer
+    nl = len(L)
+    nabo = list(d.nabopriser.columns)
+    N, K = len(nabo), segmenter
+
+    # Variabler: [reg (Z), ureg (Z), vind+annet (Z), udekket (Z), flyt (nl), nabosegmenter (N·K)]
+    i_reg, i_ureg, i_fast, i_udekket, i_flyt = 0, Z, 2 * Z, 3 * Z, 4 * Z
+    i_seg = 4 * Z + nl
+    nv = i_seg + N * K
+
+    # Likninger: kraftbalanse per område (Z) og per naboland (N):
+    #   område: produksjon + udekket + inn − ut = forbruk
+    #   naboland: eksport fra Norge (sum av flyt på forbindelsene) = x_min + sum av segmenter
+    A_eq = np.zeros((Z + N, nv))
+    for z in range(Z):
+        A_eq[z, i_reg + z] = A_eq[z, i_ureg + z] = A_eq[z, i_fast + z] = A_eq[z, i_udekket + z] = 1.0
+    for k, r in L.iterrows():
+        A_eq[zi[r["fra"]], i_flyt + k] = -1.0
+        if r["til"] in zi:
+            A_eq[zi[r["til"]], i_flyt + k] = 1.0
+        else:
+            A_eq[Z + nabo.index(r["til"]), i_flyt + k] = 1.0
+    ut_l = L[~L["til"].isin(d.omraader)]
+    x_min = -ut_l.groupby("til")["kap_tilbake"].sum().reindex(nabo).values
+    x_max = ut_l.groupby("til")["kap_fram"].sum().reindex(nabo).values
+    bredde = (x_max - x_min) / K
+    midt = x_min[:, None] + bredde[:, None] * (np.arange(K)[None, :] + 0.5)  # N × K
+    for j in range(N):
+        A_eq[Z + j, i_seg + j * K:i_seg + (j + 1) * K] = -1.0
+    # Turbinkapasitet: reg + ureg ≤ effekt
+    A_ub = np.zeros((Z, nv))
+    for z in range(Z):
+        A_ub[z, i_reg + z] = A_ub[z, i_ureg + z] = 1.0
+    b_ub = d.effekt[d.omraader].values.astype(float)
+
+    lav = np.zeros(nv)
+    hoy = np.zeros(nv)
+    lav[i_flyt:i_seg] = -L["kap_tilbake"].values
+    hoy[i_flyt:i_seg] = L["kap_fram"].values
+    hoy[i_seg:] = np.repeat(bredde, K)
+    c = np.zeros(nv)
+    c[i_ureg:i_ureg + Z] = -0.02  # bruk uregulert vann før det renner over
+    c[i_fast:i_fast + Z] = -0.01
+    c[i_udekket:i_udekket + Z] = PRISTAK
+
+    if pref is None:
+        p0 = referansepris(d)
+        pref = pd.DataFrame({o: p0 for o in d.omraader}, index=d.tid)
+    pref = pref[d.omraader].values
+    ph = d.nabopriser[nabo].values
+    xh = d.naboeksport[nabo].values
+    fb = d.forbruk[d.omraader].values
+    fast = (d.vind + d.annet)[d.omraader].values
+    treg = d.tilsig_reg[d.omraader].values
+    tureg = d.tilsig_ureg[d.omraader].values
+    norm = d.normal[d.omraader].values
+    Mmaks = d.magasin[d.omraader].values.astype(float)
+    M = d.fylling0[d.omraader].values * Mmaks
+    if vannverdier is not None:
+        uke = np.minimum((d.tid.dayofyear.values - 1) // 7, 51)
+        tabeller = [vannverdier[o] for o in d.omraader]
+    b_eq = np.zeros(Z + N)
+    b_eq[Z:] = x_min
+
+    ut = {k: np.zeros((n, Z)) for k in ["pris", "reg", "ureg", "fast", "udekket", "fylling", "vv", "flom", "avk"]}
+    ut_flyt = np.zeros((n, nl))
+    ut_nabo = np.zeros((n, N))
+    for t in range(n):
+        M = M + treg[t]
+        flom = np.maximum(M - Mmaks, 0.0)
+        M = M - flom
+        f = M / Mmaks
+        if vannverdier is None:
+            vv = np.maximum(pref[t] * np.exp(-(f - norm[t]) / sigma), vannverdi_min)
+        else:
+            vv = np.array([max(np.interp(M[z], S_, VV_[uke[t], kl[uke[t]]]), vannverdi_min)
+                           for z, (S_, VV_, kl) in enumerate(tabeller)])
+
+        c[i_reg:i_reg + Z] = vv
+        # Eksport til et naboland gir inntekt lik nabolandets pris, som faller med økende eksport
+        c[i_seg:] = -(ph[t][:, None] - beta * (midt - xh[t][:, None])).ravel()
+        hoy[i_reg:i_reg + Z] = np.minimum(d.effekt[d.omraader].values, M)
+        if laast is not None:
+            for o, q in laast.items():  # byr inn til −50 EUR/MWh: produseres hvis kraften kan brukes
+                hoy[i_reg + zi[o]] = q[t]
+                c[i_reg + zi[o]] = -50.0
+        hoy[i_ureg:i_ureg + Z] = tureg[t]
+        hoy[i_fast:i_fast + Z] = fast[t]
+        hoy[i_udekket:i_udekket + Z] = fb[t]
+        b_eq[:Z] = fb[t]
+        res = linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=list(zip(lav, hoy)), method="highs")
+        if res.status != 0:
+            raise RuntimeError(f"LP feilet i time {t}: {res.message}")
+        x = res.x
+        M = M - x[i_reg:i_reg + Z]
+        ut["pris"][t] = res.eqlin.marginals[:Z]
+        ut["reg"][t] = x[i_reg:i_reg + Z]
+        ut["ureg"][t] = x[i_ureg:i_ureg + Z]
+        ut["fast"][t] = x[i_fast:i_fast + Z]
+        ut["udekket"][t] = x[i_udekket:i_udekket + Z]
+        ut["fylling"][t] = M / Mmaks
+        ut["vv"][t] = vv
+        ut["flom"][t] = flom + (tureg[t] - x[i_ureg:i_ureg + Z])
+        ut["avk"][t] = fast[t] - x[i_fast:i_fast + Z]
+        ut_flyt[t] = x[i_flyt:i_seg]
+        eks = x_min + x[i_seg:].reshape(N, K).sum(axis=1)
+        ut_nabo[t] = ph[t] - beta * (eks - xh[t])
+
+    df = lambda a: pd.DataFrame(a, index=d.tid, columns=d.omraader)  # noqa: E731
+    navn = [f"{r['fra']}→{r['til']}" for _, r in L.iterrows()]
+    return Resultat(df(ut["pris"]), df(ut["reg"]), df(ut["ureg"]), df(ut["fast"]), df(ut["udekket"]),
+                    df(ut["fylling"]), df(ut["vv"]), pd.DataFrame(ut_flyt, index=d.tid, columns=navn),
+                    df(ut["flom"]), df(ut["avk"]), pd.DataFrame(ut_nabo, index=d.tid, columns=nabo))
+
+
+def simuler_sdp(d, beta=BETA, iterasjoner=1, demping=0.5, start=None, logg=False, minfylling=0.1, prisrespons=True,
+                neste_aar=1.0, **sdp):
+    """Sonemodellen med vannverdikurver fra SDP (kraftnorge.vannverdi). Eksperimentell.
+
+    Vannverdiene regnes ut fra områdenes timepriser, og prisene kommer fra modellen:
+      1. Startpriser: fra en kjøring med regelen med normalfylling (eller «start»).
+      2. Regn ut vannverdikurver fra prisene, kjør modellen med kurvene.
+      3. (iterasjoner > 1) Nye priser = demping × gamle + (1 − demping) × simulerte. Gjenta.
+    Flere iterasjoner gjør det verre for 2023: prisene og vannverdiene flater ut mot hverandre
+    (se notater/vannverdier.md). Derfor er standard én runde.
+    minfylling: kvantil av NVEs historiske fylling per uke som brukes som nedre grense (None = ingen).
+    prisrespons: kraftverkene ser at prisen faller når de produserer mer (vannverdi.prisrespons),
+          i stedet for å være pristakere. «start» må da være et resultat fra simuler_iterativt.
+    neste_aar: prisnivået neste år i forhold til dette (se vannverdi.beregn). «nabo»: nabolandenes
+          pris de siste 8 ukene delt på de første 8 (for historiske år der prisene endret seg mye).
+          For scenarioer over mange værår: 1 (syklisk).
+    Returnerer (resultat, vannverdikurver).
+    """
+    from kraftnorge import vannverdi
+
+    ref = start if start is not None else simuler_iterativt(d, beta=beta)
+    pris = ref.pris if hasattr(ref, "pris") else ref
+    respons = vannverdi.prisrespons(d, ref, beta=beta, logg=logg) if prisrespons else None
+    if neste_aar == "nabo":
+        p = referansepris(d, uker=1)
+        neste_aar = float(p.iloc[-8 * 168:].mean() / p.iloc[:8 * 168].mean())
+        if logg:
+            print(f"  prisnivå neste år: {neste_aar:.2f} × dette året (fra nabolandene)")
+    for i in range(iterasjoner):
+        tabeller = vannverdi.beregn_alle(d, pris, minfylling=minfylling, respons=respons, neste_aar=neste_aar, **sdp)
+        res = simuler(d, beta=beta, vannverdier=tabeller)
+        endring = float((res.pris - pris).abs().mean().mean())
+        if logg:
+            print(f"  SDP-runde {i + 1}: snittpris {res.pris.mean().round(1).to_dict()}, endring {endring:.1f}", flush=True)
+        pris = demping * pris + (1 - demping) * res.pris
+    return res, tabeller
+
+
+def nettoeksport(res, d, land="NO"):
+    """Nettoeksport (MW per time) fra et land («NO» eller «SE»): flyt på forbindelsene ut av landet."""
+    s = 0
+    for _, r in d.linjer.iterrows():
+        inne_fra, inne_til = r["fra"].startswith(land), r["til"].startswith(land)
+        if inne_fra != inne_til:
+            s = s + (1 if inne_fra else -1) * res.flyt[f"{r['fra']}→{r['til']}"]
+    return s

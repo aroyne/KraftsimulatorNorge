@@ -1,0 +1,247 @@
+"""
+Henter data for det norske kraftsystemet fra ENTSO-E Transparency Platform.
+
+Krever en personlig API-nøkkel (security token) i filen entsoe_token.txt i prosjektmappen
+(holdes utenfor git). Slik får du den: registrer deg på https://transparency.entsoe.eu,
+send e-post til transparency@entsoe.eu med emnet «RESTful API access», og generer nøkkelen
+under «My Account Settings» når tilgangen er gitt.
+
+Henter for hvert år (time for time, norsk normaltid UTC+1):
+  - priser.csv           day-ahead-priser (EUR/MWh): NO1–NO5 og nabolandene
+  - forbruk.csv          faktisk forbruk (MW) per norsk prisområde
+  - produksjon_NOx.csv   faktisk produksjon per type (MW) per norsk prisområde
+  - flyt.csv             fysisk flyt (MW) på alle forbindelser til, fra og mellom norske områder
+  - magasin.csv          magasinfylling (MWh, ukentlig) per norsk prisområde
+  - kapasitet.csv        installert produksjonskapasitet per type (MW) per norsk prisområde
+  - kilde.txt            når og hva som er hentet
+
+Data fra ENTSO-E kan gjenbrukes med kildeangivelse («Kilde: ENTSO-E Transparency Platform»).
+Rådataene lagres i data/entsoe/ (holdes utenfor git for å holde repoet lite).
+
+Kjør:
+  python verktoy/hent_entsoe.py --test          # sjekk at nøkkelen virker (henter ett døgn)
+  python verktoy/hent_entsoe.py 2023            # ett år
+  python verktoy/hent_entsoe.py 2021 2022 2023  # flere år
+  python verktoy/hent_entsoe.py 2023 --bare priser flyt   # bare noen datasett
+"""
+
+import argparse
+import datetime as dt
+import sys
+import time
+from pathlib import Path
+
+import pandas as pd
+
+ROT = Path(__file__).resolve().parent.parent
+TOKEN_FIL = ROT / "entsoe_token.txt"
+UT = ROT / "data" / "entsoe"
+TZ = "Etc/GMT-1"  # norsk normaltid, som i resten av modellen
+
+# Våre navn → ENTSO-E-koder i entsoe-py
+NORGE = {"NO1": "NO_1", "NO2": "NO_2", "NO3": "NO_3", "NO4": "NO_4", "NO5": "NO_5"}
+NABO = {"SE1": "SE_1", "SE2": "SE_2", "SE3": "SE_3", "SE4": "SE_4", "FI": "FI", "DK1": "DK_1", "DK2": "DK_2",
+        "DE-LU": "DE_LU", "NL": "NL", "GB": "GB", "PL": "PL", "EE": "EE", "LT": "LT"}
+KODE = NORGE | NABO
+
+# Alle forbindelser til, fra og mellom norske prisområder (som i FRAM-datasettet)
+FORBINDELSER = [
+    ("NO1", "NO2"), ("NO1", "NO3"), ("NO1", "NO5"), ("NO2", "NO5"), ("NO3", "NO4"), ("NO3", "NO5"),
+    ("NO1", "SE3"), ("NO3", "SE2"), ("NO4", "SE1"), ("NO4", "SE2"), ("NO4", "FI"),
+    ("NO2", "DK1"), ("NO2", "DE-LU"), ("NO2", "NL"), ("NO2", "GB"),
+]
+DATASETT = ["priser", "forbruk", "produksjon", "flyt", "magasin", "kapasitet"]
+
+
+def klient():
+    try:
+        from entsoe import EntsoePandasClient
+    except ImportError:
+        sys.exit("Mangler entsoe-py. Bruk prosjektmiljøet: conda env create -f environment.yml; conda activate kraftnorge")
+    if not TOKEN_FIL.exists():
+        sys.exit(f"Fant ikke {TOKEN_FIL}. Legg API-nøkkelen fra ENTSO-E der (én linje).")
+    token = TOKEN_FIL.read_text().strip()
+    if not token:
+        sys.exit(f"{TOKEN_FIL} er tom.")
+    return EntsoePandasClient(api_key=token, retry_count=5, retry_delay=10)
+
+
+def til_time(x):
+    """Gjør om til timeoppløsning (snitt; noen serier har 15 eller 30 min) og norsk normaltid."""
+    if x is None or len(x) == 0:
+        return x
+    x = x.tz_convert(TZ)
+    return x.resample("h").mean()
+
+
+def hent_trygt(navn, funksjon, *args, **kwargs):
+    """Kaller ENTSO-E; manglende data gir en advarsel i stedet for at alt stopper."""
+    from entsoe.exceptions import NoMatchingDataError
+    for forsok in range(3):
+        try:
+            return funksjon(*args, **kwargs)
+        except NoMatchingDataError:
+            print(f"    {navn}: ingen data")
+            return None
+        except Exception as e:  # noqa: BLE001  (nettverk, tidsavbrudd, serverfeil)
+            print(f"    {navn}: feil ({type(e).__name__}: {str(e)[:120]}), prøver igjen")
+            time.sleep(15 * (forsok + 1))
+    print(f"    {navn}: ga opp")
+    return None
+
+
+def periode(aar):
+    # Litt margin på hver side, slik at hele året dekkes etter omregning til UTC+1
+    start = pd.Timestamp(f"{aar - 1}-12-31 00:00", tz="Europe/Oslo")
+    slutt = pd.Timestamp(f"{aar + 1}-01-02 00:00", tz="Europe/Oslo")
+    return start, slutt
+
+
+def kutt(df, aar):
+    return df.loc[f"{aar}-01-01":f"{aar}-12-31"] if df is not None else None
+
+
+def hent_priser(k, aar):
+    start, slutt = periode(aar)
+    s = {}
+    for navn, kode in KODE.items():
+        x = hent_trygt(f"pris {navn}", k.query_day_ahead_prices, kode, start=start, end=slutt)
+        if x is not None:
+            s[navn] = til_time(x)
+            print(f"    pris {navn}: snitt {s[navn].mean():.1f} EUR/MWh")
+    return kutt(pd.DataFrame(s), aar)
+
+
+def hent_forbruk(k, aar):
+    start, slutt = periode(aar)
+    s = {}
+    for navn, kode in NORGE.items():
+        x = hent_trygt(f"forbruk {navn}", k.query_load, kode, start=start, end=slutt)
+        if x is not None:
+            x = x.iloc[:, 0] if isinstance(x, pd.DataFrame) else x
+            s[navn] = til_time(x)
+            print(f"    forbruk {navn}: {s[navn].sum() / 1e6:.1f} TWh")
+    return kutt(pd.DataFrame(s), aar)
+
+
+def hent_produksjon(k, aar):
+    start, slutt = periode(aar)
+    ut = {}
+    for navn, kode in NORGE.items():
+        x = hent_trygt(f"produksjon {navn}", k.query_generation, kode, start=start, end=slutt, psr_type=None)
+        if x is None:
+            continue
+        if isinstance(x.columns, pd.MultiIndex):
+            # (type, «Actual Aggregated»/«Actual Consumption»): behold produksjon, ta med pumping som egen kolonne
+            prod = x.xs("Actual Aggregated", axis=1, level=1, drop_level=True) if "Actual Aggregated" in x.columns.get_level_values(1) else x
+            forbruk = x.xs("Actual Consumption", axis=1, level=1, drop_level=True) if "Actual Consumption" in x.columns.get_level_values(1) else None
+            if forbruk is not None:
+                prod = prod.join(forbruk.add_suffix(" (forbruk)"))
+            x = prod
+        x = kutt(til_time(x), aar)
+        ut[navn] = x
+        print(f"    produksjon {navn}: {x.sum().sum() / 1e6:.1f} TWh, typer: {', '.join(x.columns)}")
+    return ut
+
+
+def hent_flyt(k, aar):
+    start, slutt = periode(aar)
+    s = {}
+    for a, b in FORBINDELSER:
+        for fra, til in [(a, b), (b, a)]:
+            x = hent_trygt(f"flyt {fra}→{til}", k.query_crossborder_flows, KODE[fra], KODE[til], start=start, end=slutt)
+            if x is not None:
+                s[f"{fra}→{til}"] = til_time(x)
+        if f"{a}→{b}" in s or f"{b}→{a}" in s:
+            netto = s.get(f"{a}→{b}", 0) - s.get(f"{b}→{a}", 0)
+            print(f"    flyt {a}→{b}: netto {netto.sum() / 1e6:+.1f} TWh")
+    return kutt(pd.DataFrame(s), aar)
+
+
+def hent_magasin(k, aar):
+    start, slutt = periode(aar)
+    start = start - pd.Timedelta(days=14)  # ukentlig serie: ta med uka før årsskiftet
+    s = {}
+    for navn, kode in NORGE.items():
+        x = hent_trygt(f"magasin {navn}", k.query_aggregate_water_reservoirs_and_hydro_storage, kode, start=start, end=slutt)
+        if x is not None:
+            x = x.iloc[:, 0] if isinstance(x, pd.DataFrame) else x
+            s[navn] = x.tz_convert(TZ)
+            print(f"    magasin {navn}: maks {s[navn].max() / 1e6:.1f} TWh")
+    return pd.DataFrame(s)
+
+
+def hent_kapasitet(k, aar):
+    start = pd.Timestamp(f"{aar}-01-01", tz="Europe/Oslo")
+    slutt = pd.Timestamp(f"{aar}-12-31", tz="Europe/Oslo")
+    rader = []
+    for navn, kode in NORGE.items():
+        x = hent_trygt(f"kapasitet {navn}", k.query_installed_generation_capacity, kode, start=start, end=slutt, psr_type=None)
+        if x is not None:
+            rad = x.iloc[0]
+            rad.name = navn
+            rader.append(rad)
+            print(f"    kapasitet {navn}: {rad.sum():.0f} MW")
+    return pd.DataFrame(rader)
+
+
+def lagre(df, fil):
+    if df is None or len(df) == 0:
+        print(f"  (ingenting å lagre i {fil.name})")
+        return
+    df.to_csv(fil, float_format="%.2f")
+    print(f"  → {fil.relative_to(ROT)}")
+
+
+def test():
+    k = klient()
+    i_gaar = pd.Timestamp(dt.date.today() - dt.timedelta(days=2), tz="Europe/Oslo")
+    x = k.query_day_ahead_prices("NO_1", start=i_gaar, end=i_gaar + pd.Timedelta(days=1))
+    print(f"Nøkkelen virker. NO1-pris {i_gaar.date()}: snitt {x.mean():.1f} EUR/MWh ({len(x)} verdier)")
+
+
+def main():
+    p = argparse.ArgumentParser(description="Hent data fra ENTSO-E Transparency Platform")
+    p.add_argument("aar", nargs="*", type=int, help="år som skal hentes, f.eks. 2023")
+    p.add_argument("--test", action="store_true", help="sjekk bare at nøkkelen virker")
+    p.add_argument("--bare", nargs="+", choices=DATASETT, help="hent bare disse datasettene")
+    a = p.parse_args()
+    if a.test:
+        test()
+        return
+    if not a.aar:
+        p.error("oppgi minst ett år, eller --test")
+    k = klient()
+    valgt = a.bare or DATASETT
+    for aar in a.aar:
+        mappe = UT / str(aar)
+        mappe.mkdir(parents=True, exist_ok=True)
+        print(f"\n=== {aar} ===")
+        t0 = time.time()
+        if "priser" in valgt:
+            print("Priser:")
+            lagre(hent_priser(k, aar), mappe / "priser.csv")
+        if "forbruk" in valgt:
+            print("Forbruk:")
+            lagre(hent_forbruk(k, aar), mappe / "forbruk.csv")
+        if "produksjon" in valgt:
+            print("Produksjon:")
+            for navn, df in hent_produksjon(k, aar).items():
+                lagre(df, mappe / f"produksjon_{navn}.csv")
+        if "flyt" in valgt:
+            print("Fysisk flyt:")
+            lagre(hent_flyt(k, aar), mappe / "flyt.csv")
+        if "magasin" in valgt:
+            print("Magasinfylling:")
+            lagre(hent_magasin(k, aar), mappe / "magasin.csv")
+        if "kapasitet" in valgt:
+            print("Installert kapasitet:")
+            lagre(hent_kapasitet(k, aar), mappe / "kapasitet.csv")
+        with open(mappe / "kilde.txt", "a") as f:
+            f.write(f"{dt.datetime.now():%Y-%m-%d %H:%M}: hentet {', '.join(valgt)} fra ENTSO-E Transparency Platform "
+                    f"(https://transparency.entsoe.eu) med verktoy/hent_entsoe.py\n")
+        print(f"Ferdig med {aar} på {time.time() - t0:.0f} s")
+
+
+if __name__ == "__main__":
+    main()

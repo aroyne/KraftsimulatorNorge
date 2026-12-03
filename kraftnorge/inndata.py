@@ -1,0 +1,339 @@
+"""
+Inndata til sonemodellen for ett historisk år (foreløpig 2023), time for time.
+
+Kilder:
+  - FRAM-datasettet (NVE): forbruksprofiler og -nivå per område og sektor, vindkapasitet,
+    overføringskapasiteter, termiske anlegg
+  - data/vannkraft/omraader.yaml: vannkraft per område (skalert til NVE, kalibrert)
+  - NVEs magasinstatistikk: startfylling og normalfylling
+  - Energy-Charts (data/privat/, ikke for publisering): nabolandenes timepriser, norsk
+    produksjon per type (vind, vannkraft, gass) og forbruk
+
+Tilsiget i 2023 finnes ikke i FRAM (som går til 2020). Det regnes ut som en energibalanse per uke
+for hele landet, slik NVE gjør for nyttbart tilsig:
+    tilsig(uke) = vannkraftproduksjon(uke) + endring i magasinfylling(uke)
+og fordeles på områder og på regulerbart/uregulert etter normal fordeling for den uka (FRAM 1991–2020).
+
+Sverige (SE1–SE4, med sverige=True): forbruk, vind, kjernekraft og vannkraft for hele Sverige fra
+Energy-Charts, fordelt på områdene etter FRAM. Vannkraften fra data/vannkraft/sverige.yaml. Tilsiget
+har normal fordeling gjennom året, skalert til årets svenske vannkraftproduksjon (det finnes ennå
+ingen svensk magasinstatistikk i prosjektet; da antas magasinet å være like fullt ved slutten av året).
+"""
+
+from dataclasses import dataclass, field
+
+import h5py
+import numpy as np
+import pandas as pd
+
+from kraftnorge import DATA, FRAM, OMRAADER, SVERIGE
+from kraftnorge import vannkraft as vk
+
+# Nabolandsnoder i FRAM → prisområde hos Energy-Charts
+NABO = {"FIN": "FI", "DEU": "DE-LU", "NLD": "NL", "GBR": "GB", "POL": "PL", "LTU": "LT"}
+# GB-prisen finnes ikke hos Energy-Charts; NL brukes som erstatning (kabelen NSL, 1400 MW)
+ERSTATNING = {"GB": "NL"}
+
+
+@dataclass
+class Inndata:
+    tid: pd.DatetimeIndex
+    forbruk: pd.DataFrame  # MW per område
+    vind: pd.DataFrame  # MW per område
+    annet: pd.DataFrame  # MW per område (gass, avfall, annen fornybar): fast produksjon
+    tilsig_reg: pd.DataFrame  # MW per område (energi inn i magasinet per time)
+    tilsig_ureg: pd.DataFrame  # MW per område
+    effekt: pd.Series  # MW per område
+    magasin: pd.Series  # MWh per område
+    fylling0: pd.Series  # fyllingsgrad ved start
+    normal: pd.DataFrame  # normal fyllingsgrad per time
+    linjer: pd.DataFrame  # fra, til, kap_fram (MW), kap_tilbake (MW)
+    nabopriser: pd.DataFrame  # EUR/MWh per nabo-prisområde
+    naboeksport: pd.DataFrame  # MW: faktisk eksport fra Norge til hvert nabo-prisområde (negativ = import)
+    info: dict = field(default_factory=dict)
+    omraader: list = field(default_factory=lambda: list(OMRAADER))  # områdene i modellen
+
+
+def _fram(fil):
+    return pd.read_excel(FRAM / fil, sheet_name="Data")
+
+
+def _tidsakse(aar):
+    return pd.date_range(f"{aar}-01-01 00:00", f"{aar}-12-31 23:00", freq="h", tz="Etc/GMT-1")
+
+
+def _til_aar(serie, tid):
+    """Legg en FRAM-profil (52 uker fra første mandag) på kalenderåret: manglende timer tas fra uka etter."""
+    s = pd.Series(serie.values, index=serie.index.tz_localize("Etc/GMT-1"))
+    ut = s.reindex(tid)
+    mangler = ut.isna()
+    ut[mangler] = s.reindex(tid[mangler] + pd.Timedelta(days=7)).values
+    return ut.ffill().bfill()
+
+
+def forbruk_fram(aar, tid, omraader=OMRAADER):
+    """Forbruk per område (MW): FRAMs nivå for året × FRAMs timeprofiler.
+
+    Norge er delt i bygg, industri og annet; Sverige har én profil per område.
+    """
+    kap = _fram("db50_demand/Demand.Consumers.capacity.xlsx").set_index("ID")
+    with h5py.File(FRAM / "db50_demand/Demand.Consumers.profiles.h5") as h:
+        idx = pd.to_datetime([x.decode() for x in h["common_index"][:]])
+        prof = {k: h["vectors"][k][:] for k in h["vectors"]}
+    kol = str(aar) if str(aar) in kap.columns else int(aar)
+    ut = {}
+    for o in omraader:
+        deler = [(f"{o}_{x}_cap", f"{o}_{x}_profile") for x in ["buildings", "industry", "other"]]
+        if deler[0][0] not in kap.index:
+            deler = [(f"{o}_consumption_cap", f"{o}_consumer_profile")]
+        s = 0
+        for k_id, p_id in deler:
+            p = pd.Series(prof[p_id], index=idx)
+            s = s + kap.at[k_id, kol] * 1000 / 8760 * _til_aar(p / p.mean(), tid)
+        ut[o] = s
+    return pd.DataFrame(ut, index=tid)
+
+
+def linjer_fram(aar, omraader=OMRAADER):
+    """Alle forbindelser som berører områdene i modellen. Modellområdet står først (fra); mellom to
+    modellområder står det først som kommer først i listen (norsk side før svensk)."""
+    t = _fram("db60_transmission/Transmission.Grid.xlsx")
+    kap = _fram("db60_transmission/Transmission.Grid.capacity.xlsx").set_index("ID")
+    kol = aar if aar in kap.columns else str(aar)
+    t["kap"] = t["Capacity"].map(kap[kol])
+    no = t[t["FromNode"].isin(omraader) | t["ToNode"].isin(omraader)]
+    rekkef = lambda x: (omraader.index(x) if x in omraader else len(omraader), x)  # noqa: E731
+    rader = {}
+    for _, r in no.iterrows():
+        a, b = r["FromNode"], r["ToNode"]
+        par = tuple(sorted([a, b], key=rekkef))
+        d = rader.setdefault(par, {"fra": par[0], "til": par[1], "kap_fram": 0.0, "kap_tilbake": 0.0})
+        if (a, b) == par:
+            d["kap_fram"] = float(r["kap"])
+        else:
+            d["kap_tilbake"] = float(r["kap"])
+    df = pd.DataFrame(rader.values())
+    df["til"] = df["til"].map(lambda x: NABO.get(x, x))
+    return df.reset_index(drop=True)
+
+
+def termisk_fordeling():
+    """Andel av norsk gasskraft per område, fra FRAMs termiske anlegg."""
+    th = _fram("db40_thermal/Thermal.Generators.xlsx")
+    noder = _fram("db00_nodes/Power.Nodes.xlsx").set_index("NodeID")
+    kap = _fram("db40_thermal/Thermal.Generators.capacity.xlsx").set_index("ID")
+    th["omraade"] = th["PowerNode"].map(noder["Elspot"])
+    th = th[th["omraade"].isin(OMRAADER)]
+    MW = th["Capacity"].map(kap[2023])
+    andel = MW.groupby(th["omraade"]).sum()
+    return (andel / andel.sum()).reindex(OMRAADER).fillna(0.0)
+
+
+def vindkapasitet(aar):
+    kap = _fram("db10_wind/Wind.Generators.capacity.xlsx").set_index("ID")
+    kol = aar if aar in kap.columns else 2023
+    return pd.Series({o: kap.at[f"{o}_wind_onshore_stock_capacity", kol] for o in OMRAADER})
+
+
+def tilsig_fra_balanse(aar, tid, produksjon):
+    """Tilsig per område og type (MW, time for time) for et år uten FRAM-tilsig.
+
+    Per uke og område:  tilsig = andel × nasjonal vannkraftproduksjon + endring i områdets magasin
+    der andelen er områdets del av NVEs middelproduksjon. Uregulert tilsig settes til normalt
+    uregulert tilsig for uka, skalert med hvor vått uka var i hele landet; resten er regulerbart.
+    """
+    vann = produksjon[["Hydro Run-of-River", "Hydro water reservoir", "Hydro pumped storage"]].sum(axis=1)
+    mag = vk.nve_fylling_norge_TWh() * 1e6  # MWh
+    uker = mag.loc[f"{aar - 1}-12-25":f"{aar}-12-31"]
+    # Magasinfylling per område (MWh) og produksjonsandel per område
+    ms = pd.read_csv(DATA / "referanse" / "nve_magasinstatistikk.csv")
+    el = ms[ms["omrType"] == "EL"].copy()
+    el["omraade"] = "NO" + el["omrnr"].astype(str)
+    mag_o = el.pivot_table(index=pd.to_datetime(el["dato_Id"]), columns="omraade", values="fylling_TWh")[OMRAADER] * 1e6
+    kv = pd.read_csv(DATA / "referanse" / "nve_vannkraftverk.csv")
+    midprod = kv.groupby("NO" + kv["ElspotomraadeNummer"].astype(str))["MidProd_91_20"].sum()[OMRAADER]
+    prod_andel = midprod / midprod.sum()
+    # Klimatologisk fordeling per dag i året (1991–2020), skalerte serier
+    klima = pd.read_csv(DATA / "vannkraft" / "tilsig_skalert_GWh_per_dag.csv", index_col=0, parse_dates=True)
+    klima = klima.loc["1991":"2020"]
+    klima = klima.groupby(klima.index.dayofyear).mean()
+
+    reg = pd.DataFrame(0.0, index=tid, columns=OMRAADER)
+    ureg = pd.DataFrame(0.0, index=tid, columns=OMRAADER)
+    tilsig_uke = []
+    for slutt, forrige in zip(uker.index[1:], uker.index[:-1]):
+        # NVEs uke slutter søndag (dato_Id); fyllingen gjelder ved ukas slutt
+        start_t = pd.Timestamp(forrige.date(), tz="Etc/GMT-1") + pd.Timedelta(days=1)
+        slutt_t = pd.Timestamp(slutt.date(), tz="Etc/GMT-1") + pd.Timedelta(days=1)
+        timer = tid[(tid >= start_t) & (tid < slutt_t)]
+        if len(timer) == 0:
+            continue
+        p = vann.reindex(timer).dropna()
+        if len(p) < len(timer) * 0.9:  # uke utenfor produksjonsdataene (f.eks. jul året før)
+            continue
+        P = p.mean() * 24 * 7  # MWh produsert i uka
+        E = P + (uker[slutt] - uker[forrige])  # MWh tilsig i uka, hele landet
+        tilsig_uke.append((slutt, E / 1e3))
+        doy = pd.date_range(slutt - pd.Timedelta(days=6), slutt).dayofyear
+        k = klima.loc[klima.index.intersection(doy)].sum()
+        vaathet = max(E, 0.0) / k.sum() / 1e3  # forhold til normalt tilsig denne uka (k i GWh)
+        for o in OMRAADER:
+            E_o = max(prod_andel[o] * P + (mag_o.at[slutt, o] - mag_o.at[forrige, o]), 0.0)
+            E_ureg = min(k[f"{o}_uregulert"] * 1e3 * vaathet, E_o)
+            reg.loc[timer, o] = (E_o - E_ureg) / (7 * 24)  # ukas energi fordelt jevnt på ukas timer
+            ureg.loc[timer, o] = E_ureg / (7 * 24)
+    # 1. januar mangler (uka startet i fjor): bruk første hele uke
+    forste = reg.index[reg.sum(axis=1) > 0][0]
+    reg.loc[:forste - pd.Timedelta(hours=1)] = reg.loc[forste].values
+    ureg.loc[:forste - pd.Timedelta(hours=1)] = ureg.loc[forste].values
+    return reg, ureg, pd.DataFrame(tilsig_uke, columns=["uke_slutt", "tilsig_GWh"]).set_index("uke_slutt")
+
+
+LAND = {"SE1": "Sweden", "SE2": "Sweden", "SE3": "Sweden", "SE4": "Sweden", "FI": "Finland", "DK1": "Denmark",
+        "DK2": "Denmark", "DE-LU": "Germany", "NL": "Netherlands", "GB": "United Kingdom", "PL": "Poland",
+        "LT": "Lithuania", "NO1": "Norway", "NO2": "Norway", "NO3": "Norway", "NO4": "Norway", "NO5": "Norway"}
+UTVEKSLING = {"Norway": "utveksling", "Sweden": "utveksling_sverige"}  # filer i data/privat/
+
+
+def _privat(navn, aar, tid):
+    x = pd.read_csv(DATA / "privat" / f"{navn}_{aar}.csv", index_col=0, parse_dates=True)
+    x.index = pd.to_datetime(x.index, utc=True).tz_convert("Etc/GMT-1")
+    return x.reindex(tid).interpolate(limit_direction="both").fillna(0.0)
+
+
+def historisk_eksport(aar, tid, linjer, omraader=OMRAADER):
+    """Faktisk eksport (MW) fra modellområdene til hvert nabo-prisområde utenfor modellen.
+
+    Energy-Charts gir flyten per land og naboland (positiv = import). Har nabolandet flere
+    prisområder mot samme land (f.eks. SE1–SE3 mot Norge, DK1/DK2 mot Sverige), fordeles flyten
+    etter kapasiteten i forbindelsene i den retningen flyten går. Flyt mellom to land som begge
+    er i modellen (Norge–Sverige), er ikke med: den er en del av modellen.
+    """
+    ut = linjer[~linjer["til"].isin(omraader)].copy()
+    ut["fra_land"] = ut["fra"].map(LAND)
+    ut["til_land"] = ut["til"].map(LAND)
+    eks = pd.DataFrame(0.0, index=tid, columns=sorted(ut["til"].unique()))
+    for fra_land, gr in ut.groupby("fra_land"):
+        flyt = _privat(UTVEKSLING[fra_land], aar, tid)
+        kap_ut = gr.groupby("til")["kap_fram"].sum()
+        kap_inn = gr.groupby("til")["kap_tilbake"].sum()
+        for nb in kap_ut.index:
+            land = LAND[nb]
+            brodre = [n for n in kap_ut.index if LAND[n] == land]
+            e = -flyt[land]  # eksport positiv
+            andel_ut = kap_ut[nb] / kap_ut[brodre].sum()
+            andel_inn = kap_inn[nb] / kap_inn[brodre].sum()
+            eks[nb] += np.where(e >= 0, e * andel_ut, e * andel_inn)
+    return eks
+
+
+def sverige(aar, tid):
+    """Inndata for SE1–SE4 (se modulens beskrivelse). Returnerer dict med samme felt som Inndata."""
+    prod = _privat("sverige_produksjon", aar, tid)
+    fb = forbruk_fram(aar, tid, SVERIGE)
+    fb *= prod["Load"].sum() / fb.sum().sum()
+    kap = _fram("db10_wind/Wind.Generators.capacity.xlsx").set_index("ID")
+    kol = aar if aar in kap.columns else 2023
+    vk_ = pd.Series({o: kap.at[f"{o}_wind_onshore_stock_capacity", kol] for o in SVERIGE})
+    vind = pd.DataFrame({o: prod["Wind onshore"] * vk_[o] / vk_.sum() for o in SVERIGE}, index=tid)
+    # Kjernekraft i SE3; sol, gass og «annet» (mest kraftvarme) etter forbruk
+    rest = prod[[k for k in ["Solar", "Others", "Fossil gas", "Biomass", "Waste"] if k in prod]].sum(axis=1)
+    andel_fb = fb.sum() / fb.sum().sum()
+    annet = pd.DataFrame({o: rest * andel_fb[o] for o in SVERIGE}, index=tid)
+    annet["SE3"] += prod["Nuclear"]
+
+    with open(DATA / "vannkraft" / "sverige.yaml") as f:
+        import yaml
+        par = yaml.safe_load(f)
+    effekt = pd.Series({o: float(par[o]["effekt_MW"]) for o in SVERIGE})
+    magasin = pd.Series({o: par[o]["magasin_TWh"] * 1e6 for o in SVERIGE})
+    # Tilsig: normalt forløp (snitt per dag i året 1991–2020), skalert til årets produksjon
+    klima = pd.read_csv(DATA / "vannkraft" / "tilsig_sverige_skalert_GWh_per_dag.csv", index_col=0, parse_dates=True)
+    klima = klima.loc["1991":"2020"]
+    klima = klima.groupby(klima.index.dayofyear).mean()
+    doy = np.minimum(tid.dayofyear, 365)
+    timer = klima.reindex(doy).set_axis(tid) * 1000 / 24  # MW
+    vann_aar = prod["Hydro water reservoir"].sum() + prod.get("Hydro Run-of-River", pd.Series(0.0, index=tid)).sum()
+    timer *= vann_aar / timer.sum().sum()
+    reg = pd.DataFrame({o: timer[f"{o}_regulerbart"] for o in SVERIGE}, index=tid)
+    ureg = pd.DataFrame({o: timer[f"{o}_uregulert"] for o in SVERIGE}, index=tid)
+    # Fylling: normalkurven i et norsk område med lignende magasin (vk.FYLLING_PROXY), start = normal
+    normal_no = vk.normalfylling(vk.nve_fylling(), tid)
+    normal = pd.DataFrame({o: normal_no[p] for o, p in vk.FYLLING_PROXY.items()}, index=tid)
+    fylling0 = normal.iloc[0]
+    info = {"faktisk_produksjon_sverige": prod, "vannkraft_faktisk_sverige_TWh": vann_aar / 1e6,
+            "forbruk_sverige_TWh": fb.sum().sum() / 1e6}
+    return dict(forbruk=fb, vind=vind, annet=annet, tilsig_reg=reg, tilsig_ureg=ureg, effekt=effekt,
+                magasin=magasin, fylling0=fylling0, normal=normal, info=info)
+
+
+def lag(aar=2023, med_sverige=False):
+    """Inndata for ett år. med_sverige: SE1–SE4 er egne områder i modellen (ellers naboland med pris)."""
+    tid = _tidsakse(aar)
+    omraader = OMRAADER + (SVERIGE if med_sverige else [])
+    priv = DATA / "privat"
+    priser = pd.read_csv(priv / f"priser_{aar}.csv", index_col=0, parse_dates=True)
+    priser.index = pd.to_datetime(priser.index, utc=True).tz_convert("Etc/GMT-1")
+    priser = priser.reindex(tid).interpolate(limit_direction="both")
+    prod = pd.read_csv(priv / f"norge_produksjon_{aar}.csv", index_col=0, parse_dates=True)
+    prod.index = pd.to_datetime(prod.index, utc=True).tz_convert("Etc/GMT-1")
+    prod = prod.reindex(tid).interpolate(limit_direction="both")
+
+    # Forbruk: FRAMs profiler, skalert til faktisk norsk forbruk det året
+    fb = forbruk_fram(aar, tid)
+    fb *= prod["Load"].sum() / fb.sum().sum()
+
+    # Vind: faktisk norsk vindproduksjon, fordelt etter kapasitet
+    kap = vindkapasitet(aar)
+    vind = pd.DataFrame({o: prod["Wind onshore"] * kap[o] / kap.sum() for o in OMRAADER}, index=tid)
+
+    # Annen fast produksjon: gass etter FRAMs anlegg, avfall og annen fornybar etter forbruk
+    gass = termisk_fordeling()
+    rest = prod[["Waste", "Other renewables"]].sum(axis=1)
+    andel_fb = fb.sum() / fb.sum().sum()
+    annet = pd.DataFrame({o: prod["Fossil gas"] * gass[o] + rest * andel_fb[o] for o in OMRAADER}, index=tid)
+
+    # Vannkraft
+    par = vk.omraadeparametre()
+    effekt = pd.Series({o: par[o]["effekt_MW"] for o in OMRAADER})
+    magasin = pd.Series({o: par[o]["magasin_TWh"] * 1e6 for o in OMRAADER})
+    fylling = vk.nve_fylling()
+    fylling0 = fylling.loc[:f"{aar}-01-01"].iloc[-1]
+    normal = vk.normalfylling(fylling, tid)
+    reg, ureg, tilsig_uke = tilsig_fra_balanse(aar, tid, prod)
+
+    linjer = linjer_fram(aar, omraader)
+    nabo = sorted(set(linjer["til"]) - set(omraader))
+    nabopriser = pd.DataFrame({n: priser[ERSTATNING.get(n, n)] for n in nabo}, index=tid)
+    naboeksport = historisk_eksport(aar, tid, linjer, omraader)[nabo]
+
+    info = {
+        "aar": aar,
+        "forbruk_TWh": fb.sum().sum() / 1e6,
+        "vind_TWh": vind.sum().sum() / 1e6,
+        "annet_TWh": annet.sum().sum() / 1e6,
+        "tilsig_TWh": (reg.sum().sum() + ureg.sum().sum()) / 1e6,
+        "vannkraft_faktisk_TWh": prod[["Hydro Run-of-River", "Hydro water reservoir", "Hydro pumped storage"]].sum().sum() / 1e6,
+        "nettoeksport_faktisk_TWh": -prod["Cross border electricity trading"].sum() / 1e6,
+        "tilsig_uke": tilsig_uke,
+        "faktiske_priser": priser[omraader],
+        "faktisk_produksjon": prod,
+        "nve_fylling": fylling.loc[f"{aar - 1}-12-25":f"{aar}-12-31"],
+    }
+    info["eksport_faktisk_TWh"] = naboeksport.clip(lower=0).sum() / 1e6
+    info["import_faktisk_TWh"] = -naboeksport.clip(upper=0).sum() / 1e6
+    # Faktisk flyt Norge → Sverige (MW, positiv = eksport fra Norge), til kontroll
+    info["norge_sverige_faktisk"] = -_privat("utveksling", aar, tid)["Sweden"]
+    # Faktisk eksport per land (MW, positiv = eksport), fra Norge og (om med) fra Sverige
+    info["utveksling_faktisk"] = {"NO": -_privat("utveksling", aar, tid)}
+    if med_sverige:
+        info["utveksling_faktisk"]["SE"] = -_privat("utveksling_sverige", aar, tid)
+    if med_sverige:
+        se = sverige(aar, tid)
+        fb, vind, annet = pd.concat([fb, se["forbruk"]], axis=1), pd.concat([vind, se["vind"]], axis=1), pd.concat([annet, se["annet"]], axis=1)
+        reg, ureg = pd.concat([reg, se["tilsig_reg"]], axis=1), pd.concat([ureg, se["tilsig_ureg"]], axis=1)
+        effekt, magasin = pd.concat([effekt, se["effekt"]]), pd.concat([magasin, se["magasin"]])
+        fylling0, normal = pd.concat([fylling0.rename(None), se["fylling0"].rename(None)]), pd.concat([normal, se["normal"]], axis=1)
+        info.update(se["info"])
+    return Inndata(tid, fb, vind, annet, reg, ureg, effekt, magasin, fylling0, normal, linjer, nabopriser,
+                   naboeksport, info, omraader)

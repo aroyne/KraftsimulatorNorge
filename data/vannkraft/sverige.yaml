@@ -1,0 +1,30 @@
+# Svensk vannkraft per prisområde, fra FRAM (samle_vannkraft_sverige.py).
+# Tilsig skalert til 65 TWh/år for hele Sverige. Ikke kalibrert mot magasinstatistikk.
+SE1:
+  effekt_MW: 5238
+  magasin_TWh: 14.88
+  terskel: 0.05
+  tilsig_skala: 0.916
+  tilsig_reg_TWh: 15.66
+  tilsig_ureg_TWh: 2.56
+SE2:
+  effekt_MW: 8609
+  magasin_TWh: 15.88
+  terskel: 0.05
+  tilsig_skala: 0.916
+  tilsig_reg_TWh: 28.51
+  tilsig_ureg_TWh: 6.47
+SE3:
+  effekt_MW: 2173
+  magasin_TWh: 2.48
+  terskel: 0.05
+  tilsig_skala: 0.916
+  tilsig_reg_TWh: 6.49
+  tilsig_ureg_TWh: 3.89
+SE4:
+  effekt_MW: 559
+  magasin_TWh: 0.22
+  terskel: 0.05
+  tilsig_skala: 0.916
+  tilsig_reg_TWh: 0.68
+  tilsig_ureg_TWh: 0.73

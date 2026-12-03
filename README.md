@@ -1,0 +1,64 @@
+# Kraftsimulator for Norge
+
+Forstudie til et formidlingsverktøy for å utforske scenarioer for det norske kraftsystemet
+(ny industri, nye kraftkilder, endret forbruk, nett og kabler, værår).
+Bygger på erfaringene fra [KraftsystemSimulator](../KraftsystemSimulator) (Energia, FYS1030).
+
+> Forstudie, påbegynt desember 2026.
+
+## Innhold
+
+| Mappe | Innhold |
+|---|---|
+| `notater/` | Vurderinger av eksisterende modeller og datasett |
+| `kraftnorge/` | Selve modellen (Python-pakke): inndata og sonemodell |
+| `verktoy/` | Skript for å hente og bearbeide data, kalibrere og validere |
+| `data/privat/` | Data med begrenset lisens (bare intern bruk, holdes utenfor git) |
+| `data/referanse/` | Referansetall fra NVE (kraftverk, magasinstatistikk) |
+| `data/vannkraft/` | Vannkraft samlet per prisområde (laget av `verktoy/samle_vannkraft.py`) |
+| `eksterne_data/` | Nedlastede datasett og kode fra andre (holdes utenfor git) |
+
+## Notater
+
+- [FRAM-datasettet (NVE)](notater/fram_datasett.md): åpent datasett for Nord-Europa, CC BY 4.0
+- [ODIN (KTH)](notater/odin.md): åpen nordisk dispatchmodell i Python
+- [Vannkraft per prisområde](notater/vannkraft_per_omraade.md): FRAM samlet og sammenlignet med NVE
+- [Første sonemodell: Norge 2023](notater/sonemodell_2023.md): NO1–NO5 med utveksling, kontrollert mot 2023
+- [Vannverdier med SDP](notater/vannverdier.md): vannverdikurver per område, sammenlignet med regelen med normalfylling
+- [Sverige som egne områder](notater/sverige.md): SE1–SE4 i modellen; volumene treffer, prisnivået i nord gjør det ikke
+
+## Kom i gang
+
+```bash
+conda env create -f environment.yml
+conda activate kraftnorge
+python verktoy/hent_nve_referanse.py   # referansetall fra NVE
+python verktoy/samle_vannkraft.py      # krever FRAM-dataene i eksterne_data/
+python verktoy/samle_vannkraft_sverige.py   # svensk vannkraft per område (SE1–SE4)
+python verktoy/figur_tilsig.py         # figur i notater/figurer/
+python verktoy/sjekk_tilsig.py         # kontroll mot energibalanse (SSB + NVE)
+python verktoy/kalibrer_magasin.py     # skalering til NVE og kalibrering mot magasinfylling
+python verktoy/hent_entsoe.py --test   # sjekk ENTSO-E-nøkkelen (entsoe_token.txt, se under)
+python verktoy/hent_entsoe.py 2023     # priser, forbruk, produksjon, flyt, magasin per område → data/entsoe/
+python verktoy/hent_energy_charts.py 2023   # (midlertidig) priser, produksjon og utveksling for Norge og Sverige, bare intern bruk → data/privat/
+python verktoy/valider_2023.py         # kjør sonemodellen for 2023 og sammenlign → data/privat/
+python verktoy/valider_2023.py --sdp   # samme, med vannverdikurver fra SDP (eksperimentelt)
+python verktoy/valider_2023.py --sverige   # med SE1–SE4 som egne områder (kan kombineres med --sdp)
+```
+
+## ENTSO-E
+
+Data fra [ENTSO-E Transparency Platform](https://transparency.entsoe.eu) kan gjenbrukes med kildeangivelse.
+API-et krever en personlig nøkkel:
+
+1. Registrer deg på transparency.entsoe.eu og bekreft e-postadressen.
+2. Send e-post til transparency@entsoe.eu med emnet «RESTful API access» og e-postadressen du registrerte deg med.
+3. Når tilgangen er gitt: logg inn, gå til «My Account Settings» og generer en «Web API Security Token».
+4. Lagre nøkkelen i `entsoe_token.txt` i prosjektmappen (holdes utenfor git).
+
+## Eksterne data
+
+Lastes ned på nytt slik:
+
+- FRAM demodatasett v0.2: <https://zenodo.org/records/17570105> → pakk ut til `eksterne_data/fram_demo_v0.2/`
+- ODIN: <https://github.com/ElisNycander/nordic_model> → `eksterne_data/odin/`
