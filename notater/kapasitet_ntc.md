@@ -134,11 +134,60 @@ Med regionens pris og NTC (bare Norge) blir NO1–NO5 64/66/39/30/66 mot faktisk
 Regionens pris er nå standard (`forventning_fra="region"`). `--egen` i `valider_2023.py` gir den gamle varianten.
 Tabellene over («Modellen med NTC time for time») er laget med områdets egen pris.
 
+## Fyllingsjusteringen og budkurve
+
+Med regionens pris som forventning blir januar i NO3 fortsatt for dyr. Tre måter å myke opp fyllingsjusteringen på
+(regionens pris som forventning i alle). Snitt avvik i månedspris (EUR/MWh), NO3 i januar i parentes:
+
+| Variant | Bare Norge, FRAM | Bare Norge, NTC | Sverige, FRAM | Sverige, NTC |
+|---|---|---|---|---|
+| Standard (σ = 0,1, én vannverdi per område) | 15,2 (92) | 17,1 (126) | 25,8 (122) | 28,7 (184) |
+| σ etter lagringstid (magasin / effekt) | 15,8 (90) | 17,1 (99) | 25,6 (123) | 28,8 (172) |
+| σ etter historisk spredning i fyllingen | 15,1 (93) | 17,6 (139) | 25,8 (123) | 29,0 (202) |
+| Budkurve, 5 trinn, spredning 0,3 | **15,0** (88) | 14,4 (94) | **24,3** (118) | 22,7 (144) |
+| Budkurve, 5 trinn, spredning 0,5 | 15,5 (86) | **13,9** (86) | **24,3** (116) | 20,1 (130) |
+| Budkurve, 5 trinn, spredning 0,7 | | 14,2 (82) | | **18,9** (120) |
+| Budkurve, 5 trinn, spredning 1,0 | | 15,4 (78) | | 19,7 (114) |
+| Budkurve, 10 trinn, spredning 0,5 | | 14,0 (85) | | 19,8 (127) |
+
+**Budkurve** (`budtrinn`, `budspredning` i `simuler`): regulert vannkraft i hvert område byr inn i fem like store deler,
+til vannverdien × exp(spredning × z), der z er kvantiler i normalfordelingen (ved spredning 0,5: 0,52–1,93 × vannverdien).
+Det etterligner at kraftverkene i et område har ulike magasiner og ulike vannverdier. Med én vannverdi går et område fra
+full produksjon til ingenting ved én pris. Er området nesten isolert (NO3 med NTC), blir prisen da nøyaktig vannverdien.
+
+- **Med NTC er budkurven den største forbedringen så langt.** Bare Norge: snitt avvik 13,9 (spredning 0,5), bedre enn
+  noen variant med FRAM. NO3 og NO4 37/32 mot faktisk 39/30, med avvik 16 og 13 i månedspris (før 29 og 21).
+  Med Sverige: 18,9 (spredning 0,7), bedre enn systemSDP-en med NTC (21,9). SE1/SE2 55 mot 40, avvik 22–23 (før 31–32).
+- Med FRAM-kapasitet endres lite (15,0–15,5 bare Norge, 24,3 med Sverige).
+- **σ per område hjelper ikke.** NO3 har verken spesielt kort lagringstid (1860 timer, snitt 2400) eller stor spredning
+  i fyllingen (8,7 prosentpoeng i januar, omtrent som de andre).
+- Januar i NO3 er fortsatt for dyr (82–94 bare Norge, 114–144 med Sverige, mot 65), men mye bedre enn 172–251 før.
+- Spredningen er et nytt fritt parameter. 0,5–0,7 er best for 2023; det bør sjekkes mot et annet år før det låses.
+
+## Svenske linjer: flyt og NTC
+
+Kapasitetssjekken med svensk flyt (`sjekk_kapasitet.py 2023`):
+
+| Linje | FRAM | NTC snitt | Timer med flaskehals | Flyt ved flaskehals (median) |
+|---|---|---|---|---|
+| SE1→SE2 | 3300 | 2927 | 0 % | |
+| SE2→SE3 | 7300 | 6288 | 23 % | 6605 (90 % av FRAM) |
+| SE3→SE4 | 6200 | 4469 | 25 % | 3796 (61 %) |
+| NO3→SE2 / SE2→NO3 | 600 / 1000 | 583 / 676 | 18 % / 13 % | 376 / 580 |
+| NO4→SE1 / SE1→NO4 | 700 / 600 | 469 / 502 | 45 % / 5 % | 318 / 345 |
+| NO1→SE3 / SE3→NO1 | 2145 / 2095 | 1518 / 1852 | 18 % / 51 % | 693 / 772 (32–37 %) |
+
+- **SE2→SE3 var ikke flaskehalsen modellen mangler.** Den hadde 86 % av FRAM i snitt og ble brukt fullt (6600 MW) når det var
+  prisforskjell. Det var prisforskjell bare 23 % av timene. SE2 var billigere enn SE3 i snitt (40 mot 52) fordi forskjellen
+  var stor i de timene, ikke fordi linjen var trang hele tiden.
+- At nord blir for dyrt med Sverige, må da forklares med noe annet, f.eks. svensk tilsig og produksjon i 2023 (neste steg).
+- Fysisk flyt NO1↔SE3 er bare en tredjedel av FRAM ved flaskehals, men NTC er 71–88 %. Det er sløyfeflyt gjennom
+  nettet; modellen bruker NTC.
+
 ## Neste steg (forslag)
 
-1. **Fyllingsjusteringen i regelen:** et lite, isolert magasin (NO3, 8,9 TWh) reagerer for kraftig på avvik fra
-   normalen. Mulig: σ etter hvor mye magasinet kan tappe per uke, eller la SDP-vannverdier for NO3 (`--sdp`) styre.
-2. **Faktisk svensk tilsig for 2023** (produksjon og fylling per område fra ENTSO-E, hentes nå). Det kan forklare noe av
+1. **Budkurve som standard?** Sjekk spredningen (0,5–0,7) mot et annet år, og prøv budkurven med systemSDP-en.
+2. **Faktisk svensk tilsig for 2023** (produksjon og fylling per område fra ENTSO-E, nå hentet). Det kan forklare noe av
    prisnivået i Norrland.
 3. **Sesongen i systemSDP:** prisforventning for neste år (`neste_aar`) og en myk nedre grense på magasinet, se
    [systemsdp.md](systemsdp.md).

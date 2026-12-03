@@ -79,7 +79,7 @@ def felles_pris(pris, d, grupper):
 
 
 def simuler_iterativt(d, sigma=SIGMA, beta=BETA, uker=HORISONT_UKER, alfa=0.0, iterasjoner=6, demping=0.5,
-                      forventning_fra="region", logg=False):
+                      forventning_fra="region", logg=False, **kw):
     """Vannverdiene bygger på forventet pris i hvert område. Forventningen hentes fra modellen selv:
 
     1. Første runde: alle områder forventer nabolandenes pris (referansepris).
@@ -94,6 +94,7 @@ def simuler_iterativt(d, sigma=SIGMA, beta=BETA, uker=HORISONT_UKER, alfa=0.0, i
                   enn "egen" for 2023 i alle variantene, men løser ikke januar i NO3 (se notater/kapasitet_ntc.md).
         "system": forbruksvektet pris i hele modellen.
     alfa: andel av forventningen som hentes fra nabolandenes framtidige priser (anker mot Europa).
+    kw: sendes videre til simuler (f.eks. budtrinn, budspredning).
     """
     p0 = referansepris(d, uker)
     pref = pd.DataFrame({o: p0 for o in d.omraader}, index=d.tid)
@@ -105,7 +106,7 @@ def simuler_iterativt(d, sigma=SIGMA, beta=BETA, uker=HORISONT_UKER, alfa=0.0, i
     elif forventning_fra != "egen":
         raise ValueError(f"ukjent forventning_fra: {forventning_fra}")
     for i in range(iterasjoner):
-        res = simuler(d, sigma=sigma, beta=beta, pref=pref)
+        res = simuler(d, sigma=sigma, beta=beta, pref=pref, **kw)
         res.pref = pref  # forventningen som ga dette resultatet (trengs for å gjenta kjøringen)
         p = res.pris.clip(lower=0)
         if forventning_fra != "egen":
@@ -120,7 +121,7 @@ def simuler_iterativt(d, sigma=SIGMA, beta=BETA, uker=HORISONT_UKER, alfa=0.0, i
 
 
 def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=12, vannverdier=None, laast=None,
-            systemverdi=None):
+            systemverdi=None, budtrinn=1, budspredning=0.0):
     """Ett år, time for time.
 
     pref: forventet pris per område (DataFrame) eller None (nabolandenes referansepris for alle).
@@ -134,6 +135,10 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     systemverdi: vannverdikurver fra kraftnorge.systemsdp (beregn: ett magasin, beregn2: nord og sør).
           Hvert område byr inn til vannverdien i sin region, justert for om det er fullere eller tommere
           enn regionen (se systemsdp).
+    sigma: tall, eller per område (Series) eller per time og område (DataFrame).
+    budtrinn, budspredning: regulert vannkraft i hvert område byr inn i «budtrinn» like store deler, til
+          vannverdien × exp(budspredning × z), der z er normalfordelte kvantiler. Etterligner at
+          kraftverkene i et område har ulike vannverdier. budtrinn = 1: én vannverdi for hele området.
     """
     n = len(d.tid)
     Z = len(d.omraader)
@@ -143,9 +148,13 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     nabo = list(d.nabopriser.columns)
     N, K = len(nabo), segmenter
 
-    # Variabler: [reg (Z), ureg (Z), vind+annet (Z), udekket (Z), flyt (nl), nabosegmenter (N·K)]
-    i_reg, i_ureg, i_fast, i_udekket, i_flyt = 0, Z, 2 * Z, 3 * Z, 4 * Z
-    i_seg = 4 * Z + nl
+    # Variabler: [reg (Z·B), ureg (Z), vind+annet (Z), udekket (Z), flyt (nl), nabosegmenter (N·K)]
+    B = budtrinn
+    from scipy.stats import norm as _normal
+    budfaktor = np.exp(budspredning * _normal.ppf((np.arange(B) + 0.5) / B)) if B > 1 else np.ones(1)
+    ZB = Z * B
+    i_reg, i_ureg, i_fast, i_udekket, i_flyt = 0, ZB, ZB + Z, ZB + 2 * Z, ZB + 3 * Z
+    i_seg = ZB + 3 * Z + nl
     nv = i_seg + N * K
 
     # Likninger: kraftbalanse per område (Z) og per naboland (N):
@@ -153,7 +162,8 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     #   naboland: eksport fra Norge (sum av flyt på forbindelsene) = x_min + sum av segmenter
     A_eq = np.zeros((Z + N, nv))
     for z in range(Z):
-        A_eq[z, i_reg + z] = A_eq[z, i_ureg + z] = A_eq[z, i_fast + z] = A_eq[z, i_udekket + z] = 1.0
+        A_eq[z, i_reg + z * B:i_reg + (z + 1) * B] = 1.0
+        A_eq[z, i_ureg + z] = A_eq[z, i_fast + z] = A_eq[z, i_udekket + z] = 1.0
     for k, r in L.iterrows():
         A_eq[zi[r["fra"]], i_flyt + k] = -1.0
         if r["til"] in zi:
@@ -170,7 +180,8 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     # Turbinkapasitet: reg + ureg ≤ effekt
     A_ub = np.zeros((Z, nv))
     for z in range(Z):
-        A_ub[z, i_reg + z] = A_ub[z, i_ureg + z] = 1.0
+        A_ub[z, i_reg + z * B:i_reg + (z + 1) * B] = 1.0
+        A_ub[z, i_ureg + z] = 1.0
     b_ub = d.effekt[d.omraader].values.astype(float)
 
     lav = np.zeros(nv)
@@ -187,6 +198,12 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
         p0 = referansepris(d)
         pref = pd.DataFrame({o: p0 for o in d.omraader}, index=d.tid)
     pref = pref[d.omraader].values
+    if isinstance(sigma, pd.DataFrame):
+        sig = sigma[d.omraader].values
+    elif isinstance(sigma, pd.Series):
+        sig = np.broadcast_to(sigma[d.omraader].values.astype(float), (n, Z))
+    else:
+        sig = np.full((n, Z), float(sigma))
     ph = d.nabopriser[nabo].values
     xh = d.naboeksport[nabo].values
     fb = d.forbruk[d.omraader].values
@@ -221,23 +238,24 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
             S_reg = np.array([M[ri == j].sum() for j in range(len(Mreg))])
             v0 = vannverdi_regioner(systemverdi, uke[t], S_reg)[ri]
             f_reg = (S_reg / Mreg)[ri]
-            avvik = np.clip(-((f - norm[t]) - (f_reg - norm_reg[t][ri])) / sigma, -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))
+            avvik = np.clip(-((f - norm[t]) - (f_reg - norm_reg[t][ri])) / sig[t], -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))
             vv = np.maximum(v0 * np.exp(avvik), vannverdi_min)
         elif vannverdier is None:
-            avvik = np.clip(-(f - norm[t]) / sigma, -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))
+            avvik = np.clip(-(f - norm[t]) / sig[t], -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))
             vv = np.maximum(pref[t] * np.exp(avvik), vannverdi_min)
         else:
             vv = np.array([max(np.interp(M[z], S_, VV_[uke[t], kl[uke[t]]]), vannverdi_min)
                            for z, (S_, VV_, kl) in enumerate(tabeller)])
 
-        c[i_reg:i_reg + Z] = vv
+        c[i_reg:i_reg + ZB] = (vv[:, None] * budfaktor[None, :]).ravel()
         # Eksport til et naboland gir inntekt lik nabolandets pris, som faller med økende eksport
         c[i_seg:] = -(ph[t][:, None] - beta * (midt - xh[t][:, None])).ravel()
-        hoy[i_reg:i_reg + Z] = np.minimum(d.effekt[d.omraader].values, M)
+        hoy[i_reg:i_reg + ZB] = np.repeat(np.minimum(d.effekt[d.omraader].values, M) / B, B)
         if laast is not None:
             for o, q in laast.items():  # byr inn til −50 EUR/MWh: produseres hvis kraften kan brukes
-                hoy[i_reg + zi[o]] = q[t]
-                c[i_reg + zi[o]] = -50.0
+                j = i_reg + zi[o] * B
+                hoy[j:j + B] = q[t] / B
+                c[j:j + B] = -50.0
         lav[i_flyt:i_seg] = -kap_tilbake_t[t]
         hoy[i_flyt:i_seg] = kap_fram_t[t]
         hoy[i_ureg:i_ureg + Z] = tureg[t]
@@ -248,9 +266,10 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
         if res.status != 0:
             raise RuntimeError(f"LP feilet i time {t}: {res.message}")
         x = res.x
-        M = M - x[i_reg:i_reg + Z]
+        reg = x[i_reg:i_reg + ZB].reshape(Z, B).sum(axis=1)
+        M = M - reg
         ut["pris"][t] = res.eqlin.marginals[:Z]
-        ut["reg"][t] = x[i_reg:i_reg + Z]
+        ut["reg"][t] = reg
         ut["ureg"][t] = x[i_ureg:i_ureg + Z]
         ut["fast"][t] = x[i_fast:i_fast + Z]
         ut["udekket"][t] = x[i_udekket:i_udekket + Z]
