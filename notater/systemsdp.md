@@ -1,0 +1,169 @@
+# Vannverdier med prisdannelse for hele systemet (systemSDP)
+
+> Desember 2026. Kode: `kraftnorge/systemsdp.py`, `sonemodell.simuler(..., systemverdi=...)`. Eksperimentell.
+> Tallene under gjelder 2023, med SE1–SE4 som egne områder og svenske magasinkurver fra ENTSO-E (se [sverige.md](sverige.md)).
+
+## Hvorfor
+
+Med SE1–SE4 i modellen fløt prisnivået (se [sverige.md](sverige.md)). Både regelen med normalfylling og den første
+SDP-en ([vannverdier.md](vannverdier.md)) henter prisnivået utenfra: fra nabolandenes priser eller fra en tidligere
+modellkjøring. Når hele den nordiske vannkraften er i modellen, er det ingenting som binder nivået.
+
+I virkeligheten bestemmes nivået av at tilsiget må brukes. Holder produsentene igjen for mye vann, renner magasinene
+over, og prisen faller mot null når eksportlinjene er fulle. Den forventningen holder vannverdiene nede også før flommen
+kommer. EMPS (Samkjøringsmodellen) fanger dette opp ved å regne ut prisen inne i vannverdiberegningen. SystemSDP-en
+er en sterkt forenklet utgave av det samme.
+
+## Metode
+
+**Ett samlet magasin.** Alle områdene i modellen (NO1–NO5, og SE1–SE4 hvis de er med) slås sammen: 121 TWh magasin,
+samlet turbinkapasitet, og tilsig 149 TWh regulert + 54 TWh uregulert per år (FRAM, værårene 1991–2020).
+
+**Prisdannelse hver uke og hvert værår.** For hver time:
+
+- Restforbruk r = forbruk − vind − annen fast produksjon − uregulert tilsig (værårets).
+- Regulert vannkraft dekker restforbruket og eksporten: q = r + Σ eksport.
+- Eksporten til hvert naboland følger samme prisfunksjon som i timemodellen:
+  pris = faktisk pris − β · (eksport − faktisk eksport), innenfor kapasiteten på linjene.
+
+For en felles systempris λ gir dette eksport til hvert land og dermed produksjon q(λ) i hver time, innenfor 0 og
+turbinkapasiteten. Ukas produksjon er E(λ) = Σ q. Vannet fordeles slik at prisen er lik i alle timer der
+vannkraften er marginal, og verdien av å produsere E i uka er W(E) = ∫ λ dE. Er eksportlinjene fulle, er ekstra vann
+verdt null. Det er dette som gir lave priser i et vått år.
+
+**SDP-en** er ellers som i `vannverdi.beregn`: tilstanden er samlet fylling og tilsigsklasse (tørt, normalt, vått), værårene er
+like sannsynlige, og året gjentas baklengs til kurvene er sykliske. Hele beregningen tar ca. 2 sekunder.
+
+**I timemodellen** byr hvert område inn til systemets vannverdi, justert for om området er fullere eller tommere enn
+systemet i forhold til normalen:
+
+    vannverdi_o = VV_system(uke, klasse, samlet fylling) · exp(−[(f_o − normal_o) − (f_sys − normal_sys)] / σ)
+
+Faktoren exp(…) holdes mellom 1/3 og 3 (`sonemodell.MAKS_JUSTERING`). Uten tak fikk SE4 vannverdier på over 1000 EUR/MWh
+da normalkurven var lånt fra NO1.
+
+**Forenklinger:**
+
+- Flaskehalser inne i systemet er ikke med i SDP-en (bare i timemodellen). Et vått Nord-Norge og et tørt Sør-Norge ser
+  like ut for SDP-en.
+- Bare tilsiget varierer mellom værårene. Forbruk, vind og kontinentale priser er årets (2023).
+- Snømagasinet er ikke med i tilstanden, bare tilsiget de siste fire ukene (tilsigsklassen).
+
+## Vannverdiene
+
+Systemets vannverdi (EUR/MWh) i en normal tilsigsklasse, etter samlet fylling:
+
+| Uke | 20 % | 40 % | 60 % | 80 % |
+|---|---|---|---|---|
+| 1 | 161 | 89 | 64 | 47 |
+| 9 | 79 | 60 | 41 | 17 |
+| 17 | 62 | 41 | 15 | 1 |
+| 21 | 73 | 55 | 29 | 4 |
+| 27 | 104 | 80 | 62 | 40 |
+| 33 | 127 | 99 | 73 | 56 |
+| 41 | 153 | 109 | 77 | 58 |
+| 47 | 176 | 110 | 71 | 54 |
+| 52 | 165 | 93 | 61 | 44 |
+
+Formen er rimelig: vannet er billig like før vårflommen (uke 17–21) og dyrt om høsten og vinteren, og et nesten tomt
+magasin er mye mer verdt enn et fullt. Tilsigsklassen betyr lite (ved 60 % fylling skiller tørr og våt klasse bare 2–7 EUR/MWh).
+
+## Resultat mot 2023
+
+Pris i snitt (avvik i månedspris i parentes), EUR/MWh:
+
+| | NO1 | NO2 | NO3 | NO4 | NO5 | SE1 | SE2 | SE3 | SE4 |
+|---|---|---|---|---|---|---|---|---|---|
+| Faktisk | 67 | 79 | 39 | 30 | 67 | 40 | 40 | 52 | 65 |
+| Regel med normalfylling | 68 (14) | 69 (17) | 66 (35) | 64 (43) | 68 (14) | 64 (32) | 65 (33) | 68 (25) | 68 (20) |
+| SystemSDP | 61 (31) | 64 (25) | 58 (26) | 55 (29) | 61 (33) | 56 (23) | 57 (23) | 61 (17) | 61 (17) |
+
+| | Regel | SystemSDP | Faktisk |
+|---|---|---|---|
+| Systempris (forbruksvektet per time, snitt over året) | 67,3 | 60,4 | 55,3 |
+| Norsk vannkraft (TWh) | 133,7 | 140,8 | 136,3 |
+| Svensk vannkraft (TWh) | 65,2 | 67,9 | 65,9 |
+| Norges nettoeksport (TWh) | 15,2 | 22,3 | 17,1 |
+| Norsk magasin ved årsslutt (%) | | 58 | 63 |
+| Avvik i norsk magasinfylling (RMSE, %-poeng, snitt over områdene) | | 8,6 | |
+
+Systemprisen per måned (forbruksvektet, EUR/MWh):
+
+| | Jan | Feb | Mar | Apr | Mai | Jun | Jul | Aug | Sep | Okt | Nov | Des |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| SystemSDP | 68 | 67 | 66 | 63 | 55 | 57 | 55 | 53 | 56 | 55 | 62 | 67 |
+| Faktisk | 89 | 77 | 76 | 70 | 45 | 52 | 34 | 30 | 19 | 28 | 72 | 72 |
+
+Norsk magasinfylling ved slutten av hver måned (%):
+
+| | Jan | Feb | Mar | Apr | Mai | Jun | Jul | Aug | Sep | Okt | Nov | Des |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| SystemSDP | 52 | 40 | 27 | 19 | 32 | 54 | 66 | 72 | 76 | 76 | 67 | 58 |
+| NVE | 56 | 47 | 36 | 28 | 41 | 62 | 74 | 79 | 83 | 83 | 74 | 63 |
+| Normal | 56 | 45 | 35 | 33 | 49 | 68 | 78 | 82 | 84 | 84 | 77 | 68 |
+
+### Det som fungerer
+
+- **Prisnivået kommer fra modellen selv** og ligger nærmere det faktiske: systemprisen er 5 EUR/MWh for høy, mot 12 med
+  regelen. Ingen startgjetning eller fast prisserie trengs.
+- **Nord blir billigere enn sør**, og SE1–SE4 treffer bedre enn med regelen (avvik i månedspris 17–23 mot 20–33).
+- **Svensk vannkraft og formen på vannverdiene** er rimelige.
+
+### Det som ikke fungerer
+
+1. **Sesongen er for flat.** Modellen gir 53–68 EUR/MWh gjennom året, mot 19–89 i virkeligheten. Vinteren er for billig,
+   sensommeren og høsten for dyr.
+2. **Magasinene tappes for hardt.** Den norske fyllingen ligger 4–9 prosentpoeng under NVE hele året, og vannkraften blir
+   4,5 TWh for høy. Det trekker prisen ned om vinteren og våren, og gir mindre vann å presse ut om høsten.
+3. **Forskjellen mellom nord og sør er for liten.** NO3 og NO4 ligger på 55–58 mot 30–39, NO2 på 64 mot 79. Med ett samlet
+   magasin ser ikke SDP-en at vannet i nord er «fanget» bak flaskehalsene, eller at Sør-Norge kom tørt inn i 2023.
+4. **Sør-Norge blir dårligere enn med regelen** (avvik i månedspris 25–33 mot 14–17). Regelen var forankret i de faktiske
+   kontinentale prisene gjennom vinteren, og det betyr mye for NO1, NO2 og NO5.
+
+Punkt 1 og 2 henger sammen: 2023 kom ut av energikrisen med høye forventede priser og lave magasiner i sør, og produsentene
+holdt igjen mer vann enn en syklisk SDP med 2023-priser tilsier. Høsten 2023 var svært våt (ekstremværet «Hans» i august),
+og prisene falt mot null i nord. Det får ikke modellen fram når magasinene allerede er lavere enn de faktiske.
+
+## Følsomhet
+
+| Variant | Systempris | Norsk vannkraft (TWh) | Norges nettoeksport (TWh) | Norsk magasin, slutt (%) | Avvik i fylling (%-poeng) |
+|---|---|---|---|---|---|
+| Standard (σ = 0,1, ingen nedre grense) | 60,4 | 140,8 | 22,3 | 58 | 8,6 |
+| σ = 0,05 | 59,9 | 140,5 | 22,0 | 59 | 8,4 |
+| σ = 0,2 | 60,7 | 140,9 | 22,4 | 58 | 8,7 |
+| Nedre grense: laveste historiske fylling per uke | 71,5 | 133,3 | 14,8 | 67 | 6,0 |
+| Nedre grense: 10 %-kvantil | 75,9 | 129,8 | 11,3 | 71 | 5,8 |
+| Faktisk | 55,3 | 136,3 | 17,1 | 63 | |
+
+- **σ betyr lite:** systemets vannverdi bestemmer nivået, σ bare fordelingen mellom områdene.
+- **En nedre grense på magasinet** retter tappingen (fyllingen treffer bedre), men løfter prisen 11–16 EUR/MWh for mye.
+  Riktig svar ligger et sted mellom, f.eks. en myk straff i stedet for en hard grense.
+- **Uten Sverige** (svenske priser faste): NO3 og NO4 treffer godt (42 og 35 mot 39 og 30, avvik i månedspris 17), men sør
+  blir altfor billig (NO2 55 mot 79), og nettoeksporten blir 24 TWh. Prisankeret i Sverige gjør da jobben for nord, men
+  sør får for lave vannverdier.
+
+## Vurdering
+
+SystemSDP-en gjør det den skulle: prisnivået kommer fra at tilsiget må brukes, og ikke fra et startgjett. Det er
+nødvendig for scenarioer (ny industri, mer vind, nye kabler), der prisene ikke kan hentes fra historien. For 2023 er
+regelen med normalfylling fortsatt bedre for Sør-Norge, men den kan bare gjenta historien.
+
+Regelen er fortsatt standard i `valider_2023.py`. SystemSDP brukes slik:
+
+```python
+from kraftnorge import inndata, systemsdp, sonemodell as sm
+d = inndata.lag(2023, med_sverige=True)
+r = sm.simuler(d, systemverdi=systemsdp.beregn(d))
+```
+
+## Neste steg (forslag)
+
+1. **To magasiner (nord og sør)** med en overføringsgrense mellom dem: NO3, NO4, SE1 og SE2 mot NO1, NO2, NO5, SE3 og SE4.
+   Det er den viktigste forbedringen, fordi den gir nord lavere og sør høyere vannverdier. Det krever en SDP med to
+   magasiner (fylling i nord × fylling i sør), som er tyngre, men overkommelig med grovere rutenett.
+2. **Myk nedre grense** på magasinet (straff som øker når fyllingen går under historisk minimum), kalibrert mot NVE.
+3. **Faktisk svensk tilsig for 2023** fra ENTSO-E (produksjon og fylling per område), i stedet for et normalår.
+4. **Vær i alle ledd:** vind og forbruk per værår (FRAM har serier for 1991–2020), ikke bare tilsig. Et vått år er ofte
+   også mildt og vindfullt.
+5. **Prisforventning for neste år:** 2023 var et overgangsår ut av energikrisen. `systemsdp.beregn` har valget
+   `neste_aar` (skalerer de kontinentale prisene i årene etter), men det er ikke prøvd ennå.

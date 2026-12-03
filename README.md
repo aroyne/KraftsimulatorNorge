@@ -26,6 +26,7 @@ Bygger på erfaringene fra [KraftsystemSimulator](../KraftsystemSimulator) (Ener
 - [Første sonemodell: Norge 2023](notater/sonemodell_2023.md): NO1–NO5 med utveksling, kontrollert mot 2023
 - [Vannverdier med SDP](notater/vannverdier.md): vannverdikurver per område, sammenlignet med regelen med normalfylling
 - [Sverige som egne områder](notater/sverige.md): SE1–SE4 i modellen; volumene treffer, prisnivået i nord gjør det ikke
+- [Vannverdier med prisdannelse for hele systemet](notater/systemsdp.md): prisnivået kommer fra modellen selv; for flat sesong, for liten forskjell mellom nord og sør
 
 ## Kom i gang
 
