@@ -52,6 +52,37 @@ class Inndata:
     naboeksport: pd.DataFrame  # MW: faktisk eksport fra Norge til hvert nabo-prisområde (negativ = import)
     info: dict = field(default_factory=dict)
     omraader: list = field(default_factory=lambda: list(OMRAADER))  # områdene i modellen
+    # Kapasitet per time (MW), samme kolonner som linjene (rad i linjer). None: FRAM-kapasiteten hele året
+    kap_fram_t: pd.DataFrame = None
+    kap_tilbake_t: pd.DataFrame = None
+
+
+def linjekapasitet(d):
+    """Kapasitet fram og tilbake per time og linje (arrays n × antall linjer)."""
+    n = len(d.tid)
+    if d.kap_fram_t is None:
+        return (np.tile(d.linjer["kap_fram"].values.astype(float), (n, 1)),
+                np.tile(d.linjer["kap_tilbake"].values.astype(float), (n, 1)))
+    return d.kap_fram_t.values, d.kap_tilbake_t.values
+
+
+def ntc_entsoe(aar, tid, linjer):
+    """Handelskapasitet gitt til day-ahead-markedet (MW per time) fra data/entsoe/<år>/ntc.csv
+    (hent_entsoe.py --bare ntc). Mangler en linje eller time, brukes FRAM-kapasiteten.
+    Returnerer (fram, tilbake) som DataFrames (tid × linje), og en liste over linjer uten NTC."""
+    ntc = pd.read_csv(DATA / "entsoe" / str(aar) / "ntc.csv", index_col=0)
+    ntc.index = pd.to_datetime(ntc.index, utc=True).tz_convert(tid.tz)
+    ntc = ntc.reindex(tid)
+    fram, tilbake, mangler = {}, {}, []
+    for k, r in linjer.iterrows():
+        for ut, navn, kap in [(fram, f"{r['fra']}→{r['til']}", r["kap_fram"]),
+                              (tilbake, f"{r['til']}→{r['fra']}", r["kap_tilbake"])]:
+            if navn in ntc:
+                ut[k] = ntc[navn].fillna(kap).clip(lower=0.0)
+            else:
+                ut[k] = pd.Series(float(kap), index=tid)
+                mangler.append(navn)
+    return pd.DataFrame(fram, index=tid), pd.DataFrame(tilbake, index=tid), mangler
 
 
 def _fram(fil):
@@ -270,8 +301,10 @@ def sverige(aar, tid):
                 magasin=magasin, fylling0=fylling0, normal=normal, info=info)
 
 
-def lag(aar=2023, med_sverige=False):
-    """Inndata for ett år. med_sverige: SE1–SE4 er egne områder i modellen (ellers naboland med pris)."""
+def lag(aar=2023, med_sverige=False, kapasitet="fram"):
+    """Inndata for ett år. med_sverige: SE1–SE4 er egne områder i modellen (ellers naboland med pris).
+    kapasitet: «fram» (FRAM-kapasiteten hele året, som i scenarioer) eller «ntc» (handelskapasiteten som
+    faktisk ble gitt til markedet, time for time, fra ENTSO-E; for å gjenskape historiske år)."""
     tid = _tidsakse(aar)
     omraader = OMRAADER + (SVERIGE if med_sverige else [])
     priv = DATA / "privat"
@@ -338,5 +371,13 @@ def lag(aar=2023, med_sverige=False):
         effekt, magasin = pd.concat([effekt, se["effekt"]]), pd.concat([magasin, se["magasin"]])
         fylling0, normal = pd.concat([fylling0.rename(None), se["fylling0"].rename(None)]), pd.concat([normal, se["normal"]], axis=1)
         info.update(se["info"])
+    kf = kt = None
+    if kapasitet == "ntc":
+        kf, kt, mangler = ntc_entsoe(aar, tid, linjer)
+        info["ntc_mangler"] = mangler
+        if mangler:
+            print(f"NTC mangler for {', '.join(mangler)}: bruker FRAM-kapasiteten")
+    elif kapasitet != "fram":
+        raise ValueError(f"ukjent kapasitet: {kapasitet}")
     return Inndata(tid, fb, vind, annet, reg, ureg, effekt, magasin, fylling0, normal, linjer, nabopriser,
-                   naboeksport, info, omraader)
+                   naboeksport, info, omraader, kf, kt)

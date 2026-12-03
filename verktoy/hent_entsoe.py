@@ -11,6 +11,7 @@ Henter for hvert år (time for time, norsk normaltid UTC+1), for NO1–NO5 og SE
   - forbruk.csv          faktisk forbruk (MW) per prisområde
   - produksjon_XXx.csv   faktisk produksjon per type (MW) per prisområde
   - flyt.csv             fysisk flyt (MW) på alle forbindelser til, fra og mellom norske og svenske områder
+  - ntc.csv              handelskapasitet gitt til day-ahead-markedet (MW) på de samme forbindelsene
   - magasin.csv          magasinfylling (MWh, ukentlig) per prisområde
   - kapasitet.csv        installert produksjonskapasitet per type (MW) per prisområde
   - kilde.txt            når og hva som er hentet
@@ -30,6 +31,7 @@ import argparse
 import datetime as dt
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pandas as pd
@@ -59,7 +61,8 @@ FORBINDELSER_SVERIGE = [
     ("SE4", "DK2"), ("SE4", "DE-LU"), ("SE4", "PL"), ("SE4", "LT"),
 ]
 FORBINDELSER_LAND = {"norge": FORBINDELSER, "sverige": FORBINDELSER_SVERIGE}
-DATASETT = ["priser", "forbruk", "produksjon", "flyt", "magasin", "kapasitet"]
+DATASETT = ["priser", "forbruk", "produksjon", "flyt", "ntc", "magasin", "kapasitet"]
+ARBEIDERE = 6  # spørringer samtidig (endres med --arbeidere)
 
 
 def klient():
@@ -110,11 +113,21 @@ def kutt(df, aar):
     return df.loc[f"{aar}-01-01":f"{aar}-12-31"] if df is not None else None
 
 
+def parallelt(oppgaver):
+    """Kjører spørringene samtidig (ARBEIDERE om gangen). oppgaver: dict navn → funksjon uten argumenter.
+    Returnerer dict navn → resultat (None hvis det ikke finnes data eller spørringen feilet).
+    ENTSO-E tillater 400 spørringer i minuttet per nøkkel; hver spørring tar typisk 10 s – 3 min."""
+    with ThreadPoolExecutor(ARBEIDERE) as ex:
+        fut = {n: ex.submit(hent_trygt, n, f) for n, f in oppgaver.items()}
+        return {n: f.result() for n, f in fut.items()}
+
+
 def hent_priser(k, aar):
     start, slutt = periode(aar)
+    res = parallelt({navn: (lambda kode=kode: klient().query_day_ahead_prices(kode, start=start, end=slutt))
+                     for navn, kode in KODE.items()})
     s = {}
-    for navn, kode in KODE.items():
-        x = hent_trygt(f"pris {navn}", k.query_day_ahead_prices, kode, start=start, end=slutt)
+    for navn, x in res.items():
         if x is not None:
             s[navn] = til_time(x)
             print(f"    pris {navn}: snitt {s[navn].mean():.1f} EUR/MWh")
@@ -123,9 +136,10 @@ def hent_priser(k, aar):
 
 def hent_forbruk(k, aar, omraader=NORGE):
     start, slutt = periode(aar)
+    res = parallelt({navn: (lambda kode=kode: klient().query_load(kode, start=start, end=slutt))
+                     for navn, kode in omraader.items()})
     s = {}
-    for navn, kode in omraader.items():
-        x = hent_trygt(f"forbruk {navn}", k.query_load, kode, start=start, end=slutt)
+    for navn, x in res.items():
         if x is not None:
             x = x.iloc[:, 0] if isinstance(x, pd.DataFrame) else x
             s[navn] = til_time(x)
@@ -135,9 +149,10 @@ def hent_forbruk(k, aar, omraader=NORGE):
 
 def hent_produksjon(k, aar, omraader=NORGE):
     start, slutt = periode(aar)
+    res = parallelt({navn: (lambda kode=kode: klient().query_generation(kode, start=start, end=slutt, psr_type=None))
+                     for navn, kode in omraader.items()})
     ut = {}
-    for navn, kode in omraader.items():
-        x = hent_trygt(f"produksjon {navn}", k.query_generation, kode, start=start, end=slutt, psr_type=None)
+    for navn, x in res.items():
         if x is None:
             continue
         if isinstance(x.columns, pd.MultiIndex):
@@ -153,26 +168,45 @@ def hent_produksjon(k, aar, omraader=NORGE):
     return ut
 
 
-def hent_flyt(k, aar, forbindelser=FORBINDELSER):
-    start, slutt = periode(aar)
-    s = {}
+def _per_linje(forbindelser, sporring):
+    """Én spørring per forbindelse og retning. sporring(fra_kode, til_kode) → serie."""
+    oppg = {}
     for a, b in forbindelser:
         for fra, til in [(a, b), (b, a)]:
-            x = hent_trygt(f"flyt {fra}→{til}", k.query_crossborder_flows, KODE[fra], KODE[til], start=start, end=slutt)
-            if x is not None:
-                s[f"{fra}→{til}"] = til_time(x)
+            oppg[f"{fra}→{til}"] = (lambda f=KODE[fra], t=KODE[til]: sporring(f, t))
+    return parallelt(oppg)
+
+
+def hent_flyt(k, aar, forbindelser=FORBINDELSER):
+    start, slutt = periode(aar)
+    res = _per_linje(forbindelser, lambda f, t: klient().query_crossborder_flows(f, t, start=start, end=slutt))
+    s = {n: til_time(x) for n, x in res.items() if x is not None}
+    for a, b in forbindelser:
         if f"{a}→{b}" in s or f"{b}→{a}" in s:
             netto = s.get(f"{a}→{b}", 0) - s.get(f"{b}→{a}", 0)
             print(f"    flyt {a}→{b}: netto {netto.sum() / 1e6:+.1f} TWh")
     return kutt(pd.DataFrame(s), aar)
 
 
+def hent_ntc(k, aar, forbindelser=FORBINDELSER):
+    """Handelskapasitet som ble gitt til day-ahead-markedet (MW) per forbindelse og retning.
+    ENTSO-E har ikke «day-ahead NTC» for Norden; «offered capacity» (daglig, A01) er det samme tallet."""
+    start, slutt = periode(aar)
+    res = _per_linje(forbindelser, lambda f, t: klient().query_offered_capacity(
+        f, t, start=start, end=slutt, contract_marketagreement_type="A01"))
+    s = {n: til_time(x) for n, x in res.items() if x is not None}
+    for n, x in s.items():
+        print(f"    NTC {n}: snitt {x.mean():.0f} MW (min {x.min():.0f}, maks {x.max():.0f})")
+    return kutt(pd.DataFrame(s), aar)
+
+
 def hent_magasin(k, aar, omraader=NORGE):
     start, slutt = periode(aar)
     start = start - pd.Timedelta(days=14)  # ukentlig serie: ta med uka før årsskiftet
+    res = parallelt({navn: (lambda kode=kode: klient().query_aggregate_water_reservoirs_and_hydro_storage(
+        kode, start=start, end=slutt)) for navn, kode in omraader.items()})
     s = {}
-    for navn, kode in omraader.items():
-        x = hent_trygt(f"magasin {navn}", k.query_aggregate_water_reservoirs_and_hydro_storage, kode, start=start, end=slutt)
+    for navn, x in res.items():
         if x is not None:
             x = x.iloc[:, 0] if isinstance(x, pd.DataFrame) else x
             s[navn] = x.tz_convert(TZ)
@@ -183,9 +217,10 @@ def hent_magasin(k, aar, omraader=NORGE):
 def hent_kapasitet(k, aar, omraader=NORGE):
     start = pd.Timestamp(f"{aar}-01-01", tz="Europe/Oslo")
     slutt = pd.Timestamp(f"{aar}-12-31", tz="Europe/Oslo")
+    res = parallelt({navn: (lambda kode=kode: klient().query_installed_generation_capacity(
+        kode, start=start, end=slutt, psr_type=None)) for navn, kode in omraader.items()})
     rader = []
-    for navn, kode in omraader.items():
-        x = hent_trygt(f"kapasitet {navn}", k.query_installed_generation_capacity, kode, start=start, end=slutt, psr_type=None)
+    for navn, x in res.items():
         if x is not None:
             rad = x.iloc[0]
             rad.name = navn
@@ -226,7 +261,9 @@ def main():
     p.add_argument("--land", nargs="+", choices=list(LAND), default=list(LAND),
                    help="områdene forbruk, produksjon, flyt, magasin og kapasitet hentes for (standard: begge). "
                         "Priser hentes alltid for alle områder. Bare ett land: kolonnene flettes inn i filene som finnes.")
+    p.add_argument("--arbeidere", type=int, default=ARBEIDERE, help=f"spørringer samtidig (standard {ARBEIDERE})")
     a = p.parse_args()
+    globals()["ARBEIDERE"] = a.arbeidere
     if a.test:
         test()
         return
@@ -255,6 +292,9 @@ def main():
         if "flyt" in valgt:
             print("Fysisk flyt:")
             lagre(hent_flyt(k, aar, forb), mappe / "flyt.csv", flett)
+        if "ntc" in valgt:
+            print("Handelskapasitet (NTC):")
+            lagre(hent_ntc(k, aar, forb), mappe / "ntc.csv", flett)
         if "magasin" in valgt:
             print("Magasinfylling:")
             lagre(hent_magasin(k, aar, omr), mappe / "magasin.csv", flett)

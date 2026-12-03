@@ -148,8 +148,8 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
 
     lav = np.zeros(nv)
     hoy = np.zeros(nv)
-    lav[i_flyt:i_seg] = -L["kap_tilbake"].values
-    hoy[i_flyt:i_seg] = L["kap_fram"].values
+    from kraftnorge.inndata import linjekapasitet
+    kap_fram_t, kap_tilbake_t = linjekapasitet(d)  # time for time (FRAM eller NTC)
     hoy[i_seg:] = np.repeat(bredde, K)
     c = np.zeros(nv)
     c[i_ureg:i_ureg + Z] = -0.02  # bruk uregulert vann før det renner over
@@ -211,6 +211,8 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
             for o, q in laast.items():  # byr inn til −50 EUR/MWh: produseres hvis kraften kan brukes
                 hoy[i_reg + zi[o]] = q[t]
                 c[i_reg + zi[o]] = -50.0
+        lav[i_flyt:i_seg] = -kap_tilbake_t[t]
+        hoy[i_flyt:i_seg] = kap_fram_t[t]
         hoy[i_ureg:i_ureg + Z] = tureg[t]
         hoy[i_fast:i_fast + Z] = fast[t]
         hoy[i_udekket:i_udekket + Z] = fb[t]

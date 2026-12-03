@@ -46,13 +46,25 @@ def _uke(w, n):
     return slice(w * 168, (w + 1) * 168 if w < UKER - 1 else n)
 
 
-def eksportgrenser(d):
-    """Kapasitet ut og inn (MW) per naboland utenfor modellen, i samme rekkefølge som d.nabopriser."""
-    ut = d.linjer[~d.linjer["til"].isin(d.omraader)]
+def _kap_per_nabo(d, omr=None):
+    """Kapasitet ut og inn (MW per time, n × naboland) fra områdene «omr» (standard: alle) til hvert
+    naboland utenfor modellen, i samme rekkefølge som d.nabopriser. Følger d.kap_fram_t (FRAM eller NTC)."""
+    from kraftnorge.inndata import linjekapasitet
+    kf, kt = linjekapasitet(d)
     nabo = list(d.nabopriser.columns)
-    eks = ut.groupby("til")["kap_fram"].sum().reindex(nabo).values
-    imp = ut.groupby("til")["kap_tilbake"].sum().reindex(nabo).values
+    eks = np.zeros((len(d.tid), len(nabo)))
+    imp = np.zeros_like(eks)
+    for k, r in d.linjer.iterrows():
+        if r["til"] in nabo and (omr is None or r["fra"] in omr):
+            j = nabo.index(r["til"])
+            eks[:, j] += kf[:, k]
+            imp[:, j] += kt[:, k]
     return eks, imp
+
+
+def eksportgrenser(d):
+    """Kapasitet ut og inn (MW per time, n × naboland) for hele modellen."""
+    return _kap_per_nabo(d)
 
 
 def verdikurver(d, ureg_uke, E_grid, beta, n_lam=300, prisfaktor=1.0):
@@ -77,7 +89,7 @@ def verdikurver(d, ureg_uke, E_grid, beta, n_lam=300, prisfaktor=1.0):
         r = fast[h] - ureg  # restforbruk som regulert vannkraft og handel må dekke (MW)
         # Eksport per land og time for hver λ:  (n_lam, timer, land)
         x = x0[h][None] + (pc[h][None] - lam[:, None, None]) / beta
-        x = np.clip(x, -imp, eks).sum(axis=2)
+        x = np.clip(x, -imp[h], eks[h]).sum(axis=2)
         q = np.clip(r[None] + x, 0.0, eff)
         E = q.sum(axis=1)  # øker når λ faller
         # W(E) = ∫ λ dE langs kurven; under E(λ = pristak) er kraften verdt pristaket
@@ -181,13 +193,16 @@ def standardregioner(d):
 
 
 def overforing(d, nord, sor):
-    """Kapasitet (MW) fra nord til sør og fra sør til nord, summert over linjene mellom regionene."""
-    c_ns = c_sn = 0.0
-    for _, r in d.linjer.iterrows():
+    """Kapasitet (MW per time) fra nord til sør og fra sør til nord, summert over linjene mellom regionene."""
+    from kraftnorge.inndata import linjekapasitet
+    kf, kt = linjekapasitet(d)
+    c_ns = np.zeros(len(d.tid))
+    c_sn = np.zeros(len(d.tid))
+    for k, r in d.linjer.iterrows():
         if r["fra"] in nord and r["til"] in sor:
-            c_ns, c_sn = c_ns + r["kap_fram"], c_sn + r["kap_tilbake"]
+            c_ns, c_sn = c_ns + kf[:, k], c_sn + kt[:, k]
         elif r["fra"] in sor and r["til"] in nord:
-            c_ns, c_sn = c_ns + r["kap_tilbake"], c_sn + r["kap_fram"]
+            c_ns, c_sn = c_ns + kt[:, k], c_sn + kf[:, k]
     return c_ns, c_sn
 
 
@@ -195,26 +210,28 @@ def region_naboer(d, omr):
     """Utenlandsforbindelser for en region: (pris, faktisk eksport, eks, imp) for nabolandene regionen har
     linjer til. Har flere regioner linjer til samme land (Finland), deles den faktiske eksporten etter
     kapasiteten i den retningen flyten går."""
-    ut = d.linjer[~d.linjer["til"].isin(d.omraader)]
-    alle_eks = ut.groupby("til")["kap_fram"].sum()
-    alle_imp = ut.groupby("til")["kap_tilbake"].sum()
-    mine = ut[ut["fra"].isin(omr)]
-    nabo = sorted(mine["til"].unique())
+    alle_nabo = list(d.nabopriser.columns)
+    alle_eks, alle_imp = _kap_per_nabo(d)
+    eks, imp = _kap_per_nabo(d, omr)
+    nabo = [n for n in alle_nabo if any((d.linjer["fra"].isin(omr)) & (d.linjer["til"] == n))]
     if not nabo:
-        return np.zeros((len(d.tid), 0)), np.zeros((len(d.tid), 0)), np.zeros(0), np.zeros(0)
-    eks = mine.groupby("til")["kap_fram"].sum().reindex(nabo).values
-    imp = mine.groupby("til")["kap_tilbake"].sum().reindex(nabo).values
+        z = np.zeros((len(d.tid), 0))
+        return z, z, z, z
+    j = [alle_nabo.index(n) for n in nabo]
+    eks, imp, alle_eks, alle_imp = eks[:, j], imp[:, j], alle_eks[:, j], alle_imp[:, j]
     x0 = d.naboeksport[nabo].values
-    andel_ut = eks / alle_eks.reindex(nabo).values
-    andel_inn = imp / alle_imp.reindex(nabo).values
+    andel_ut = np.divide(eks, alle_eks, out=np.zeros_like(eks), where=alle_eks > 0)
+    andel_inn = np.divide(imp, alle_imp, out=np.zeros_like(imp), where=alle_imp > 0)
     x0 = np.where(x0 >= 0, x0 * andel_ut, x0 * andel_inn)
     return d.nabopriser[nabo].values, x0, eks, imp
 
 
 def _region_kurver(fast, pc, x0, eks, imp, q_lo, q_hi, ureg_uke, E_grid, beta, n_lam=200):
-    """W[w, E] for én region og én tilsigsserie. q_lo ≤ q ≤ q_hi per time (se forklaringen over).
-    E_grid må dekke [q_lo·timer, q_hi·timer]; under E(λ = pristak) er kraften verdt pristaket."""
+    """W[w, E] for én region og én tilsigsserie. q_lo ≤ q ≤ q_hi per time (arrays, se forklaringen over).
+    E_grid må dekke [Σ q_lo, Σ q_hi] for hver uke; under E(λ = pristak) er kraften verdt pristaket.
+    eks, imp: kapasitet per time og naboland (n × land)."""
     n = len(fast)
+    q_lo, q_hi = np.broadcast_to(q_lo, (n,)), np.broadcast_to(q_hi, (n,))
     W = np.zeros((UKER, len(E_grid)))
     topp = (pc.max() + beta * (eks + imp).max()) if pc.shape[1] else 500.0
     lam = np.concatenate([[PRISTAK], np.linspace(topp, 0.0, n_lam)])
@@ -223,12 +240,12 @@ def _region_kurver(fast, pc, x0, eks, imp, q_lo, q_hi, ureg_uke, E_grid, beta, n
         timer = h.stop - h.start
         r = fast[h] - ureg_uke[w] / timer
         if pc.shape[1]:
-            x = np.clip(x0[h][None] + (pc[h][None] - lam[:, None, None]) / beta, -imp, eks).sum(axis=2)
+            x = np.clip(x0[h][None] + (pc[h][None] - lam[:, None, None]) / beta, -imp[h], eks[h]).sum(axis=2)
         else:
             x = np.zeros((len(lam), timer))
-        q = np.clip(r[None] + x, q_lo, q_hi)
+        q = np.clip(r[None] + x, q_lo[h], q_hi[h])
         E = q.sum(axis=1)
-        E_lo = q_lo * timer
+        E_lo = q_lo[h].sum()
         Wk = np.concatenate([[0.0], (E[0] - E_lo) * PRISTAK
                              + np.concatenate([[0.0], np.cumsum(0.5 * (lam[1:] + lam[:-1]) * np.diff(E))])])
         Ek = np.concatenate([[E_lo], E])
@@ -267,14 +284,14 @@ def beregn2(d, regioner=None, beta=0.02, n_S=21, n_E=21, n_tau=31, n_K=3, sykler
     eff = [float(d.effekt[R].sum()) for R in omr]
     S = [np.linspace(0, Sm, n_S) for Sm in Smaks]
     maks_t = n - (UKER - 1) * 168  # lengste uke (siste)
-    # Overføring: nord sender (q_lo = −c_ns) og tar imot (q_hi + c_sn); sør motsatt
+    # Overføring: nord sender (q_lo = −c_ns) og tar imot (q_hi + c_sn); sør motsatt. Per time.
     q_lo = [-c_ns, -c_sn]
     q_hi = [eff[0] + c_sn, eff[1] + c_ns]
-    Wgrid = [np.linspace(q_lo[i] * maks_t, q_hi[i] * maks_t, 4 * n_E) for i in range(2)]
+    Wgrid = [np.linspace(q_lo[i].min() * maks_t, q_hi[i].max() * maks_t, 4 * n_E) for i in range(2)]
     Edec = [np.linspace(0, eff[i] * maks_t, n_E) for i in range(2)]  # beslutning: regionens vannkraft
     if logg:
         print(f"  systemSDP, to regioner: {', '.join(f'{k} {Sm / 1e6:.0f} TWh' for k, Sm in zip(navn, Smaks))}; "
-              f"overføring {navn[0]}→{navn[1]} {c_ns:.0f} MW, tilbake {c_sn:.0f} MW", flush=True)
+              f"overføring {navn[0]}→{navn[1]} {c_ns.mean():.0f} MW, tilbake {c_sn.mean():.0f} MW (snitt)", flush=True)
 
     # Ukas verdi W2[y, w, iN, iS]
     fast = [(d.forbruk[R] - d.vind[R] - d.annet[R]).sum(axis=1).values for R in omr]
@@ -283,8 +300,8 @@ def beregn2(d, regioner=None, beta=0.02, n_S=21, n_E=21, n_tau=31, n_K=3, sykler
     for y in range(Y):
         WR = [_region_kurver(fast[i], *nab[i], q_lo[i], q_hi[i], ureg[i][y], Wgrid[i], beta) for i in range(2)]
         for w in range(UKER):
-            timer = (n - w * 168) if w == UKER - 1 else 168
-            tau = np.linspace(-c_sn * timer, c_ns * timer, n_tau)
+            h = _uke(w, n)
+            tau = np.linspace(-c_sn[h].sum(), c_ns[h].sum(), n_tau)
             a = np.interp(Edec[0][:, None] - tau[None], Wgrid[0], WR[0][w], left=-1e12)  # (nE, nτ)
             b = np.interp(Edec[1][:, None] + tau[None], Wgrid[1], WR[1][w], left=-1e12)
             W2[y, w] = (a[:, None, :] + b[None, :, :]).max(axis=2)

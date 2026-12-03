@@ -7,6 +7,10 @@ intern bruk (Energy-Charts / Nord Pool). Skal ikke publiseres.
 Kjør:  python verktoy/valider_2023.py              # vannverdier fra regelen med normalfylling
        python verktoy/valider_2023.py --sdp        # vannverdikurver fra SDP (→ validering_2023_sdp/)
        python verktoy/valider_2023.py --sverige    # SE1–SE4 som egne områder (→ validering_2023_sverige/)
+       python verktoy/valider_2023.py --ntc        # handelskapasitet time for time fra ENTSO-E i stedet for FRAM
+       python verktoy/valider_2023.py --system     # vannverdier for hele systemet, ett magasin (systemsdp.beregn)
+       python verktoy/valider_2023.py --system2    # vannverdier for hele systemet, nord og sør (systemsdp.beregn2)
+Valgene kan kombineres; mappenavnet får et ledd per valg.
 """
 
 import sys
@@ -20,10 +24,15 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from kraftnorge import DATA, OMRAADER, inndata  # noqa: E402
 from kraftnorge import sonemodell as sm  # noqa: E402
+from kraftnorge import systemsdp  # noqa: E402
 
 SDP = "--sdp" in sys.argv
 SVERIGE = "--sverige" in sys.argv
-UT = DATA / "privat" / ("validering_2023" + ("_sverige" if SVERIGE else "") + ("_sdp" if SDP else ""))
+NTC = "--ntc" in sys.argv
+SYSTEM = "--system" in sys.argv
+SYSTEM2 = "--system2" in sys.argv
+UT = DATA / "privat" / ("validering_2023" + ("_sverige" if SVERIGE else "") + ("_sdp" if SDP else "")
+                        + ("_system" if SYSTEM else "") + ("_system2" if SYSTEM2 else "") + ("_ntc" if NTC else ""))
 LAND = {"SE1": "Sverige", "SE2": "Sverige", "SE3": "Sverige", "SE4": "Sverige", "FI": "Finland", "DK1": "Danmark",
         "DK2": "Danmark", "DE-LU": "Tyskland", "NL": "Nederland", "GB": "Storbritannia", "PL": "Polen",
         "LT": "Litauen", "NO1": "Norge", "NO2": "Norge", "NO3": "Norge", "NO4": "Norge", "NO5": "Norge"}
@@ -55,10 +64,14 @@ BLAA, ORANSJE, GRAA = "#2a6f97", "#e07a5f", "0.7"
 
 def main():
     UT.mkdir(parents=True, exist_ok=True)
-    d = inndata.lag(2023, med_sverige=SVERIGE)
+    d = inndata.lag(2023, med_sverige=SVERIGE, kapasitet="ntc" if NTC else "fram")
     O = d.omraader
     t0 = time.time()
-    r = sm.simuler_iterativt(d, logg=True)
+    if SYSTEM or SYSTEM2:
+        tab = systemsdp.beregn2(d, logg=True) if SYSTEM2 else systemsdp.beregn(d, logg=True)
+        r = sm.simuler(d, systemverdi=tab)
+    else:
+        r = sm.simuler_iterativt(d, logg=True)
     if SDP:
         r, _ = sm.simuler_sdp(d, start=r, neste_aar="nabo", logg=True)
     print(f"Kjøretid: {time.time() - t0:.0f} s (inkl. iterasjoner)")
