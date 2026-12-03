@@ -67,23 +67,50 @@ def referansepris(d, uker=HORISONT_UKER):
     return forventning(p, uker)
 
 
-def simuler_iterativt(d, sigma=SIGMA, beta=BETA, uker=HORISONT_UKER, alfa=0.0, iterasjoner=6, demping=0.5, logg=False):
+def felles_pris(pris, d, grupper):
+    """Forbruksvektet pris per time innenfor hver gruppe av områder; hvert område får gruppens pris."""
+    ut = pd.DataFrame(index=pris.index, columns=d.omraader, dtype=float)
+    for g in grupper:
+        v = d.forbruk[g]
+        p = (pris[g] * v).sum(axis=1) / v.sum(axis=1)
+        for o in g:
+            ut[o] = p
+    return ut
+
+
+def simuler_iterativt(d, sigma=SIGMA, beta=BETA, uker=HORISONT_UKER, alfa=0.0, iterasjoner=6, demping=0.5,
+                      forventning_fra="region", logg=False):
     """Vannverdiene bygger på forventet pris i hvert område. Forventningen hentes fra modellen selv:
 
     1. Første runde: alle områder forventer nabolandenes pris (referansepris).
-    2. Deretter: hvert område forventer sitt eget simulerte framoverskuende snitt fra forrige runde
+    2. Deretter: forventningen er det simulerte framoverskuende snittet fra forrige runde
        (dempet: ny = demping × gammel + (1 − demping) × simulert).
     Gjentas til forventningene og resultatet henger sammen.
 
-    alfa: andel av forventningen som hentes fra nabolandenes framtidige priser (anker mot Europa);
-    resten er områdets egen simulerte pris.
+    forventning_fra: hvilken simulert pris forventningen bygger på.
+        "egen":   områdets egen pris. Et område som er nesten isolert (NO3 med NTC) forsterker seg selv:
+                  prisen inneholder allerede knappheten, og fyllingsjusteringen legger den til en gang til.
+        "region": forbruksvektet pris i regionen (nord: NO3, NO4, SE1, SE2; sør: resten). Standard: litt bedre
+                  enn "egen" for 2023 i alle variantene, men løser ikke januar i NO3 (se notater/kapasitet_ntc.md).
+        "system": forbruksvektet pris i hele modellen.
+    alfa: andel av forventningen som hentes fra nabolandenes framtidige priser (anker mot Europa).
     """
     p0 = referansepris(d, uker)
     pref = pd.DataFrame({o: p0 for o in d.omraader}, index=d.tid)
+    if forventning_fra == "system":
+        grupper = [list(d.omraader)]
+    elif forventning_fra == "region":
+        from kraftnorge.systemsdp import standardregioner
+        grupper = [g for g in standardregioner(d).values() if g]
+    elif forventning_fra != "egen":
+        raise ValueError(f"ukjent forventning_fra: {forventning_fra}")
     for i in range(iterasjoner):
         res = simuler(d, sigma=sigma, beta=beta, pref=pref)
         res.pref = pref  # forventningen som ga dette resultatet (trengs for å gjenta kjøringen)
-        sim = forventning(res.pris.clip(lower=0), uker)
+        p = res.pris.clip(lower=0)
+        if forventning_fra != "egen":
+            p = felles_pris(p, d, grupper)
+        sim = forventning(p, uker)
         endring = float((sim - pref).abs().mean().mean())
         if logg:
             print(f"  runde {i + 1}: snittpris {res.pris.mean().round(1).to_dict()}, endring i forventning {endring:.1f}")

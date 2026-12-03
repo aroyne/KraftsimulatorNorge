@@ -93,10 +93,51 @@ kablene) bør vurderes. Standard i koden er fortsatt FRAM.
 Beste variant for 2023 med Sverige er nå systemSDP med ett magasin og NTC. Med bare Norge er regelen med FRAM-kapasitet
 fortsatt best målt i avvik i månedspris, fordi den er forankret i de faktiske svenske og kontinentale prisene.
 
+## Forventningen i regelen for NO3
+
+Regelen setter vannverdien til forventet pris × exp(−(fylling − normal)/σ), og forventningen er områdets eget simulerte
+snitt de neste fire ukene (`simuler_iterativt`, seks runder). For NO3 med NTC, bare Norge:
+
+| Runde | 3 | 4 | 5 | 6 | Faktisk pris |
+|---|---|---|---|---|---|
+| Januar: forventning / pris | 109 / 204 | 104 / 198 | 96 / 186 | 88 / 172 | 65 |
+| Oktober: forventning / pris | 33 / 11 | 24 / 10 | 19 / 8 | 16 / 7 | 14 |
+
+Tilbakekoblingen går begge veier: i januar er NO3 8 prosentpoeng under normalen (54 mot 62 %), regelen dobler vannverdien,
+NO3 kan nesten ikke importere, og den høye prisen blir neste rundes forventning. Om høsten er NO3 over normalen, og
+forventningen synker runde for runde.
+
+Testet (`simuler_iterativt(..., forventning_fra=...)`, ny parameter). Snitt avvik i månedspris (EUR/MWh), NO3 i januar i parentes:
+
+| Forventning | Bare Norge, FRAM | Bare Norge, NTC | Sverige, FRAM | Sverige, NTC |
+|---|---|---|---|---|
+| Egen pris (som før) | 15,5 (93) | 19,1 (172) | 26,0 (123) | 30,1 (251) |
+| Egen, halvparten nabolandene (alfa 0,5) | 18,6 (104) | 21,6 (193) | 28,0 (128) | 30,1 (229) |
+| Regionens pris (nord/sør) | **15,2** (92) | **17,1** (126) | **25,8** (122) | **28,7** (184) |
+| Systemets pris | 15,8 (99) | 19,5 (169) | 25,9 (126) | 29,2 (204) |
+| Region + justering relativt til regionen | 31,8 | 35,7 | 29,5 | 31,0 |
+| Faktisk NO3 januar | (65) | (65) | (65) | (65) |
+
+Med regionens pris og NTC (bare Norge) blir NO1–NO5 64/66/39/30/66 mot faktisk 67/79/39/30/67, og avviket i NO3 faller fra
+38 til 29. NO3 og NO4 treffer snittprisen nøyaktig.
+
+- **Regionens pris er litt bedre i alle fire tilfellene**, men januar i NO3 blir fortsatt for dyr (126–184). Regionens pris
+  (NO3 + NO4) er dominert av NO3 selv, så tilbakekoblingen dempes, men forsvinner ikke.
+- **Hovedårsaken er fyllingsjusteringen, ikke forventningen.** Med systemets pris (der NO3 veier lite) blir januar like dyr.
+  Med σ = 0,2 eller 0,3 blir januar 108–151, men da blir Sør-Norge verre (snitt avvik 19,6–21,6).
+- **Justering relativt til regionen** (som i systemSDP-en) virker ikke med regelen: da er det ingenting som trekker
+  regionens samlede fylling mot normalen, og Sør-Norge blir 15 EUR/MWh for billig. Det virker bare når nivået kommer fra
+  en SDP. Fjernet igjen.
+- I virkeligheten tappet NO3 jevnt fra 54 til 34 % fram til mars. Modellen holder igjen i januar og tapper i februar, med
+  omtrent riktig fylling i mars. Feilen ligger altså i fordelingen over vinteren, ikke i hvor mye vann som brukes.
+
+Regionens pris er nå standard (`forventning_fra="region"`). `--egen` i `valider_2023.py` gir den gamle varianten.
+Tabellene over («Modellen med NTC time for time») er laget med områdets egen pris.
+
 ## Neste steg (forslag)
 
-1. **Forventningen i regelen:** bruk regionens eller nabolandenes pris (ikke bare områdets egen) som forventning, slik at
-   et isolert område som NO3 ikke forsterker seg selv. Alternativt: dempe tilbakekoblingen (alfa i `simuler_iterativt`).
+1. **Fyllingsjusteringen i regelen:** et lite, isolert magasin (NO3, 8,9 TWh) reagerer for kraftig på avvik fra
+   normalen. Mulig: σ etter hvor mye magasinet kan tappe per uke, eller la SDP-vannverdier for NO3 (`--sdp`) styre.
 2. **Faktisk svensk tilsig for 2023** (produksjon og fylling per område fra ENTSO-E, hentes nå). Det kan forklare noe av
    prisnivået i Norrland.
 3. **Sesongen i systemSDP:** prisforventning for neste år (`neste_aar`) og en myk nedre grense på magasinet, se

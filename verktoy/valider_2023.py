@@ -10,6 +10,7 @@ Kjør:  python verktoy/valider_2023.py              # vannverdier fra regelen me
        python verktoy/valider_2023.py --ntc        # handelskapasitet time for time fra ENTSO-E i stedet for FRAM
        python verktoy/valider_2023.py --system     # vannverdier for hele systemet, ett magasin (systemsdp.beregn)
        python verktoy/valider_2023.py --system2    # vannverdier for hele systemet, nord og sør (systemsdp.beregn2)
+       python verktoy/valider_2023.py --egen       # regelen med områdets egen pris som forventning (før: standard)
 Valgene kan kombineres; mappenavnet får et ledd per valg.
 """
 
@@ -31,8 +32,9 @@ SVERIGE = "--sverige" in sys.argv
 NTC = "--ntc" in sys.argv
 SYSTEM = "--system" in sys.argv
 SYSTEM2 = "--system2" in sys.argv
+EGEN = "--egen" in sys.argv
 UT = DATA / "privat" / ("validering_2023" + ("_sverige" if SVERIGE else "") + ("_sdp" if SDP else "")
-                        + ("_system" if SYSTEM else "") + ("_system2" if SYSTEM2 else "") + ("_ntc" if NTC else ""))
+                        + ("_system" if SYSTEM else "") + ("_system2" if SYSTEM2 else "") + ("_ntc" if NTC else "") + ("_egen" if EGEN else ""))
 LAND = {"SE1": "Sverige", "SE2": "Sverige", "SE3": "Sverige", "SE4": "Sverige", "FI": "Finland", "DK1": "Danmark",
         "DK2": "Danmark", "DE-LU": "Tyskland", "NL": "Nederland", "GB": "Storbritannia", "PL": "Polen",
         "LT": "Litauen", "NO1": "Norge", "NO2": "Norge", "NO3": "Norge", "NO4": "Norge", "NO5": "Norge"}
@@ -71,7 +73,7 @@ def main():
         tab = systemsdp.beregn2(d, logg=True) if SYSTEM2 else systemsdp.beregn(d, logg=True)
         r = sm.simuler(d, systemverdi=tab)
     else:
-        r = sm.simuler_iterativt(d, logg=True)
+        r = sm.simuler_iterativt(d, forventning_fra="egen" if EGEN else "region", logg=True)
     if SDP:
         r, _ = sm.simuler_sdp(d, start=r, neste_aar="nabo", logg=True)
     print(f"Kjøretid: {time.time() - t0:.0f} s (inkl. iterasjoner)")
