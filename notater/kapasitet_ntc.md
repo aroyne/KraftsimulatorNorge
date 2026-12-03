@@ -185,6 +185,30 @@ full produksjon til ingenting ved én pris. Er området nesten isolert (NO3 med 
   fordelt på områdene etter normal andel. I 2022 var sør svært tørt og nord vått, så sør får for mye tilsig.
 - Med Sverige blir nord altfor dyrt (NO3/NO4/SE1/SE2 109–146 mot 24–62). Sverige-delen er ikke laget for et år som 2022.
 
+### Tilsig per område fra faktisk produksjon
+
+Tilsiget i et historisk år regnes som en energibalanse per uke: tilsig = produksjon + endring i magasinet. Før ble den
+nasjonale produksjonen fordelt på områdene etter normal andel (NVEs middelproduksjon). Nå brukes faktisk vannkraftproduksjon
+per område fra ENTSO-E som fordelingsnøkkel (`inndata.vannkraft_per_omraade`, `tilsig_fra_balanse(per_omraade=True)`,
+standard når dataene finnes). For 2022 flytter det 5,5 TWh tilsig ut av NO2 og ca. 7 TWh inn i NO3 og NO4.
+
+Snitt avvik i månedspris (EUR/MWh), med budkurve og regionens pris (ny standard). Fylling: snitt avvik mot NVE, NO1–NO5:
+
+| | Bare Norge, FRAM | Bare Norge, NTC | Sverige, FRAM | Sverige, NTC | Fylling (%-poeng) |
+|---|---|---|---|---|---|
+| 2022, normal andel | 69,5 | 73,2 | 126,4 | 120,8 | 7,7–8,4 |
+| 2022, per område | **58,7** | **68,0** | **113,0** | **93,5** | 6,3–7,0 |
+| 2023, normal andel | **15,5** | 13,9 | **24,2** | **19,9** | 4,5–4,7 |
+| 2023, per område | 15,8 | **12,7** | 24,7 | 20,5 | 3,6–3,9 |
+
+- **2022 blir mye bedre** (5–27 EUR/MWh lavere avvik), og fyllingen treffer bedre i alle åtte tilfellene. For 2023 er
+  prisene omtrent uendret (±0,6), fyllingen bedre.
+- **Det som gjenstår i 2022 er markedsatferden, ikke tilsiget.** NO2 startet året 20 prosentpoeng under normalen. Regelen
+  gir da tre ganger forventet pris som vannverdi, og modellen produserer 2,0 GW i januar mot faktisk 6,2 GW. Modellen ligger
+  deretter 12–18 prosentpoeng fullere enn NVE hele året, er på normalen i november og gir 44–48 EUR/MWh i november–desember
+  mot faktisk 109–257. Produsentene i 2022 godtok å ligge langt under normalen hele året; regelen trekker mot normalen.
+- Med bare Norge og NTC blir nord for billig i 2022 (NO3/NO4 16/12 mot 42/24).
+
 ## Svenske linjer: flyt og NTC
 
 Kapasitetssjekken med svensk flyt (`sjekk_kapasitet.py 2023`):
@@ -207,9 +231,10 @@ Kapasitetssjekken med svensk flyt (`sjekk_kapasitet.py 2023`):
 
 ## Neste steg (forslag)
 
-1. **Budkurve som standard** (spredning 0,5–0,7, bedre i både 2023 og 2022), og prøv den med systemSDP-en.
-2. **Tilsig per område fra faktisk produksjon:** tilsig_o = produksjon_o + endring i magasin_o, med produksjon per område
-   fra ENTSO-E (finnes for 2023, kan hentes for 2022). Det er det som mangler for å gjenskape 2022.
+1. ~~Budkurve som standard~~ (gjort: 5 trinn, spredning 0,5). Med systemSDP-en, Sverige og NTC for 2023: snitt avvik
+   18,7 mot 21,9 uten; NO3/NO4 43/40 og SE1/SE2 42/43 (faktisk 39/30 og 40).
+2. ~~Tilsig per område fra faktisk produksjon~~ (gjort). Neste for 2022: normalkurven som mål i et ekstremt år
+   (f.eks. regelen mot fjorårets fylling eller en SDP med prisforventning for neste år).
 3. **Faktisk svensk tilsig for 2023** (produksjon og fylling per område fra ENTSO-E, nå hentet). Det kan forklare noe av
    prisnivået i Norrland.
 4. **Sesongen i systemSDP:** prisforventning for neste år (`neste_aar`) og en myk nedre grense på magasinet, se

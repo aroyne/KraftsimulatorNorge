@@ -11,6 +11,7 @@ Kjør:  python verktoy/valider_2023.py              # vannverdier fra regelen me
        python verktoy/valider_2023.py --system     # vannverdier for hele systemet, ett magasin (systemsdp.beregn)
        python verktoy/valider_2023.py --system2    # vannverdier for hele systemet, nord og sør (systemsdp.beregn2)
        python verktoy/valider_2023.py --egen       # regelen med områdets egen pris som forventning (før: standard)
+       python verktoy/valider_2023.py --ettbud     # én vannverdi per område (uten budkurve, før: standard)
 Valgene kan kombineres; mappenavnet får et ledd per valg.
 """
 
@@ -33,8 +34,10 @@ NTC = "--ntc" in sys.argv
 SYSTEM = "--system" in sys.argv
 SYSTEM2 = "--system2" in sys.argv
 EGEN = "--egen" in sys.argv
+ETTBUD = "--ettbud" in sys.argv
+BUD = {"budtrinn": 1} if ETTBUD else {}
 UT = DATA / "privat" / ("validering_2023" + ("_sverige" if SVERIGE else "") + ("_sdp" if SDP else "")
-                        + ("_system" if SYSTEM else "") + ("_system2" if SYSTEM2 else "") + ("_ntc" if NTC else "") + ("_egen" if EGEN else ""))
+                        + ("_system" if SYSTEM else "") + ("_system2" if SYSTEM2 else "") + ("_ntc" if NTC else "") + ("_egen" if EGEN else "") + ("_ettbud" if ETTBUD else ""))
 LAND = {"SE1": "Sverige", "SE2": "Sverige", "SE3": "Sverige", "SE4": "Sverige", "FI": "Finland", "DK1": "Danmark",
         "DK2": "Danmark", "DE-LU": "Tyskland", "NL": "Nederland", "GB": "Storbritannia", "PL": "Polen",
         "LT": "Litauen", "NO1": "Norge", "NO2": "Norge", "NO3": "Norge", "NO4": "Norge", "NO5": "Norge"}
@@ -71,9 +74,9 @@ def main():
     t0 = time.time()
     if SYSTEM or SYSTEM2:
         tab = systemsdp.beregn2(d, logg=True) if SYSTEM2 else systemsdp.beregn(d, logg=True)
-        r = sm.simuler(d, systemverdi=tab)
+        r = sm.simuler(d, systemverdi=tab, **BUD)
     else:
-        r = sm.simuler_iterativt(d, forventning_fra="egen" if EGEN else "region", logg=True)
+        r = sm.simuler_iterativt(d, forventning_fra="egen" if EGEN else "region", logg=True, **BUD)
     if SDP:
         r, _ = sm.simuler_sdp(d, start=r, neste_aar="nabo", logg=True)
     print(f"Kjøretid: {time.time() - t0:.0f} s (inkl. iterasjoner)")

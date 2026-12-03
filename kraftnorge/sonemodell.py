@@ -33,6 +33,11 @@ BETA = 0.02  # EUR/MWh per MW: prisendring i nabolandet per MW ekstra eksport (t
 # (regelen med normalfylling) eller systemets vannverdi (systemsdp). Uten tak kan et lite magasin som er
 # langt fra normalkurven (f.eks. SE4) få vannverdier på flere tusen EUR/MWh.
 MAKS_JUSTERING = 3.0
+# Budkurve: regulert vannkraft i hvert område byr inn i BUDTRINN like store deler, til vannverdien ×
+# exp(BUDSPREDNING × z) (z: normalfordelte kvantiler; 0,5 gir 0,52–1,93 × vannverdien). Etterligner at
+# kraftverkene har ulike vannverdier. Testet mot 2023 og 2022 (0,5–0,7 best), se notater/kapasitet_ntc.md.
+BUDTRINN = 5
+BUDSPREDNING = 0.5
 
 
 def forventning(p, uker=HORISONT_UKER):
@@ -121,7 +126,7 @@ def simuler_iterativt(d, sigma=SIGMA, beta=BETA, uker=HORISONT_UKER, alfa=0.0, i
 
 
 def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=12, vannverdier=None, laast=None,
-            systemverdi=None, budtrinn=1, budspredning=0.0):
+            systemverdi=None, budtrinn=BUDTRINN, budspredning=BUDSPREDNING):
     """Ett år, time for time.
 
     pref: forventet pris per område (DataFrame) eller None (nabolandenes referansepris for alle).
@@ -138,7 +143,7 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     sigma: tall, eller per område (Series) eller per time og område (DataFrame).
     budtrinn, budspredning: regulert vannkraft i hvert område byr inn i «budtrinn» like store deler, til
           vannverdien × exp(budspredning × z), der z er normalfordelte kvantiler. Etterligner at
-          kraftverkene i et område har ulike vannverdier. budtrinn = 1: én vannverdi for hele området.
+          kraftverkene i et område har ulike vannverdier. budtrinn = 1: én vannverdi for hele området (før).
     """
     n = len(d.tid)
     Z = len(d.omraader)

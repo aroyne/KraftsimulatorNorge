@@ -173,12 +173,29 @@ def vindkapasitet(aar):
     return pd.Series({o: kap.at[f"{o}_wind_onshore_stock_capacity", kol] for o in OMRAADER})
 
 
-def tilsig_fra_balanse(aar, tid, produksjon):
+def vannkraft_per_omraade(aar):
+    """Faktisk vannkraftproduksjon per område og time (MW) fra ENTSO-E (data/entsoe/<år>/produksjon_NO*.csv),
+    eller None hvis filene mangler."""
+    filer = {o: DATA / "entsoe" / str(aar) / f"produksjon_{o}.csv" for o in OMRAADER}
+    if not all(f.exists() for f in filer.values()):
+        return None
+    ut = {}
+    for o, f in filer.items():
+        x = pd.read_csv(f, index_col=0)
+        x.index = pd.to_datetime(x.index, utc=True).tz_convert("Etc/GMT-1")
+        ut[o] = x[[k for k in x.columns if k.startswith("Hydro")]].sum(axis=1)
+    return pd.DataFrame(ut)
+
+
+def tilsig_fra_balanse(aar, tid, produksjon, per_omraade=True):
     """Tilsig per område og type (MW, time for time) for et år uten FRAM-tilsig.
 
-    Per uke og område:  tilsig = andel × nasjonal vannkraftproduksjon + endring i områdets magasin
-    der andelen er områdets del av NVEs middelproduksjon. Uregulert tilsig settes til normalt
-    uregulert tilsig for uka, skalert med hvor vått uka var i hele landet; resten er regulerbart.
+    Per uke og område:  tilsig = områdets vannkraftproduksjon + endring i områdets magasin.
+    Nasjonal produksjon fra Energy-Charts; fordelingen på områdene etter faktisk produksjon per område
+    fra ENTSO-E (per_omraade=True og dataene finnes), ellers etter områdets del av NVEs middelproduksjon.
+    Med middelproduksjonen får et område for mye tilsig når det holder igjen vann (Sør-Norge i 2022).
+    Uregulert tilsig settes til normalt uregulert tilsig for uka, skalert med hvor vått uka var i hele
+    landet; resten er regulerbart.
     """
     vann = produksjon[["Hydro Run-of-River", "Hydro water reservoir", "Hydro pumped storage"]].sum(axis=1)
     mag = vk.nve_fylling_norge_TWh() * 1e6  # MWh
@@ -191,6 +208,7 @@ def tilsig_fra_balanse(aar, tid, produksjon):
     kv = pd.read_csv(DATA / "referanse" / "nve_vannkraftverk.csv")
     midprod = kv.groupby("NO" + kv["ElspotomraadeNummer"].astype(str))["MidProd_91_20"].sum()[OMRAADER]
     prod_andel = midprod / midprod.sum()
+    prod_o = vannkraft_per_omraade(aar) if per_omraade else None
     # Klimatologisk fordeling per dag i året (1991–2020), skalerte serier
     klima = pd.read_csv(DATA / "vannkraft" / "tilsig_skalert_GWh_per_dag.csv", index_col=0, parse_dates=True)
     klima = klima.loc["1991":"2020"]
@@ -215,8 +233,13 @@ def tilsig_fra_balanse(aar, tid, produksjon):
         doy = pd.date_range(slutt - pd.Timedelta(days=6), slutt).dayofyear
         k = klima.loc[klima.index.intersection(doy)].sum()
         vaathet = max(E, 0.0) / k.sum() / 1e3  # forhold til normalt tilsig denne uka (k i GWh)
+        andel = prod_andel
+        if prod_o is not None:
+            q = prod_o.reindex(timer).mean()
+            if q.notna().all() and q.sum() > 0:
+                andel = q / q.sum()
         for o in OMRAADER:
-            E_o = max(prod_andel[o] * P + (mag_o.at[slutt, o] - mag_o.at[forrige, o]), 0.0)
+            E_o = max(andel[o] * P + (mag_o.at[slutt, o] - mag_o.at[forrige, o]), 0.0)
             E_ureg = min(k[f"{o}_uregulert"] * 1e3 * vaathet, E_o)
             reg.loc[timer, o] = (E_o - E_ureg) / (7 * 24)  # ukas energi fordelt jevnt på ukas timer
             ureg.loc[timer, o] = E_ureg / (7 * 24)

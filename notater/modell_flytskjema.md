@@ -1,7 +1,7 @@
 # Slik virker modellen: flytskjema
 
 > Oppdateres når modellen endres. Sist oppdatert: desember 2026 (NTC time for time, regionens pris som forventning,
-> budkurve som valg). Skjemaene er i Mermaid og vises direkte på GitHub og i VS Code (Markdown-forhåndsvisning).
+> budkurve som standard, tilsig per område fra faktisk produksjon). Skjemaene er i Mermaid og vises direkte på GitHub og i VS Code (Markdown-forhåndsvisning).
 
 ## 1. Oversikt: fra data til priser
 
@@ -10,14 +10,14 @@ flowchart TD
     subgraph DATA["Datagrunnlag"]
         FRAM["FRAM (NVE)<br/>forbruksprofiler og -nivå, vindkapasitet,<br/>linjekapasitet, vannkraft per område,<br/>tilsig for værårene 1991–2020"]
         NVE["NVEs magasinstatistikk<br/>fylling per uke og område"]
-        ENTSOE["ENTSO-E<br/>handelskapasitet (NTC) time for time,<br/>svensk magasinfylling, fysisk flyt"]
+        ENTSOE["ENTSO-E<br/>handelskapasitet (NTC) time for time,<br/>vannkraft per område, svensk magasinfylling"]
         EC["Energy-Charts / Nord Pool<br/>timepriser, produksjon, utveksling<br/>(bare internt, data/privat/)"]
     end
 
     subgraph INN["Inndata for ett år: inndata.lag(år)"]
         FB["Forbruk per område og time<br/>FRAM-profil, skalert til faktisk forbruk"]
         VIND["Vind og annen fast produksjon<br/>faktisk produksjon, fordelt etter kapasitet"]
-        TILSIG["Tilsig, regulert og uregulert<br/>energibalanse: produksjon + endring i magasin"]
+        TILSIG["Tilsig, regulert og uregulert, per område<br/>energibalanse: områdets produksjon<br/>+ endring i områdets magasin"]
         MAG["Magasin og turbinkapasitet,<br/>startfylling og normalfylling"]
         LINJER["Linjer mellom områdene<br/>FRAM eller NTC time for time"]
         NABO["Nabolandene<br/>faktisk pris og faktisk utveksling per time"]
@@ -25,7 +25,7 @@ flowchart TD
 
     FRAM --> FB & LINJER & MAG & TILSIG
     NVE --> MAG & TILSIG
-    ENTSOE --> LINJER & MAG
+    ENTSOE --> LINJER & MAG & TILSIG
     EC --> FB & VIND & TILSIG & NABO
 
     INN --> VV
@@ -85,7 +85,7 @@ flowchart TD
     subgraph BUD["Bud inn i markedet (hvert område)"]
         B1["Vind, annen fast produksjon:<br/>pris ≈ 0"]
         B2["Uregulert vannkraft:<br/>pris ≈ 0, ellers går den tapt"]
-        B3["Regulert vannkraft: vannverdien<br/>(valgfritt i 5 trinn rundt vannverdien: budkurve)<br/>begrenset av magasin og turbinkapasitet"]
+        B3["Regulert vannkraft: budkurve i 5 trinn,<br/>0,5–1,9 × vannverdien<br/>begrenset av magasin og turbinkapasitet"]
         B4["Udekket forbruk: 4000 EUR/MWh"]
     end
 
@@ -104,8 +104,9 @@ flowchart TD
 - **Uten flaskehalser** blir prisen lik i alle områdene. Prisforskjeller oppstår bare når en linje er full.
 - **Nabolandene:** handler vi akkurat som i virkeligheten, får de sin faktiske pris. Eksporterer vi mer, faller
   prisen der. Det er det som binder prisnivået i Norge til Europa.
-- **Budkurve** (`budtrinn`, `budspredning`): i stedet for én vannverdi per område byr regulert vannkraft inn i flere
-  deler til ulike priser, slik kraftverk med ulike magasiner gjør. Ikke standard ennå.
+- **Budkurve** (`budtrinn`, `budspredning`): i stedet for én vannverdi per område byr regulert vannkraft inn i fem
+  deler til ulike priser, slik kraftverk med ulike magasiner gjør. Uten den går et nesten isolert område fra full
+  produksjon til ingenting ved én pris.
 
 ## 4. Valg og hvor de ligger i koden
 
@@ -115,7 +116,8 @@ flowchart TD
 | Linjekapasitet | FRAM (nominell) | NTC time for time (`--ntc`) | `inndata.lag(kapasitet=)` |
 | Vannverdier | regelen | SDP per område (`--sdp`), systemSDP (`--system`, `--system2`) | `sonemodell`, `vannverdi`, `systemsdp` |
 | Forventet pris i regelen | regionens pris | områdets egen (`--egen`), hele systemets | `simuler_iterativt(forventning_fra=)` |
-| Bud fra regulert vannkraft | én vannverdi | budkurve | `simuler(budtrinn=, budspredning=)` |
+| Bud fra regulert vannkraft | budkurve, 5 trinn, spredning 0,5 | én vannverdi (`--ettbud`) | `simuler(budtrinn=, budspredning=)` |
+| Tilsig i historiske år | fordelt etter faktisk produksjon per område (ENTSO-E) | etter normal andel | `tilsig_fra_balanse(per_omraade=)` |
 
 ## Slik oppdateres skjemaet
 
