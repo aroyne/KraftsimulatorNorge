@@ -4,7 +4,8 @@ vindstille år også er dyrere på kontinentet.
 
 Metode (per naboland og døgn):
   residuallast RL = forbruk − vind − sol
-  pris_værår = pris_referanse × exp(ε · (RL_værår − RL_referanse) / snittforbruk)
+  faktor = exp(ε · (RL_værår − RL_referanse) / snittforbruk)
+  pris_værår = pris_referanse + døgnsnittet av pris_referanse × (faktor − 1)
 
   - RL_referanse er referanseårets faktiske døgnverdier fra ENTSO-E (data/entsoe/<år>/forbruk.csv og
     produksjon_<land>.csv).
@@ -13,7 +14,8 @@ Metode (per naboland og døgn):
     dempet med inndata.TEMPERATURFOLSOMHET). Det er altså referanseårets eget vær som byttes ut med værårets.
   - ε (prisfølsomheten) er kalibrert på døgndata fra ENTSO-E (kalibrer()): logaritmen av døgnprisen mot
     døgnets residuallast, begge regnet som avvik fra månedssnittet, slik at gass- og CO₂-prisen faller bort.
-  - Timeformen i referanseåret beholdes; bare døgnnivået endres.
+  - Timeformen i referanseåret beholdes; bare døgnnivået endres. Som standard flyttes alle timene i døgnet med
+    samme beløp (MAATE = «tillegg»), slik at forskjellen mellom timene er som i referanseåret.
   - Faktoren normeres slik at snittprisen over værårene 1991–2019 er lik referanseårets per land: prisnivået er da
     snittet over været, og hvert værår ligger over eller under.
 
@@ -32,6 +34,11 @@ ERSTATNING = {"GB": "NL"}
 MED_TEMPERATUR = {"DEU", "DK1", "DK2", "NLD", "FIN"}  # har værårsprofil for forbruk i FRAM
 KALIBRERINGSAAR = (2019, 2020, 2021, 2023)
 MAKS_FAKTOR = 3.0  # døgnfaktoren holdes mellom 1/3 og 3
+# Hvordan døgnfaktoren brukes på timeprisene:
+#   «tillegg»: alle timene i døgnet flyttes med samme beløp, døgnsnitt × (faktor − 1). Døgnnivået blir det samme
+#              som med «faktor», men forskjellen mellom timene i døgnet er referanseårets.
+#   «faktor»:  hver time ganges med faktoren. Det forsterker også forskjellen mellom timene i døgnet.
+MAATE = "tillegg"
 
 _ENTSOE = {}
 
@@ -158,12 +165,26 @@ def faktor(tid, refaar, vaeraar):
 def vaerpriser(d, vaeraar, refaar=None):
     """Nabolandenes priser i d (scenarioets nivå og referanseårets timeform) justert til værårets vær."""
     refaar = refaar or d.tid[0].year
-    fak = faktor(d.tid, refaar, vaeraar)
-    ny = d.nabopriser.copy()
+    return _bruk(d.nabopriser, faktor(d.tid, refaar, vaeraar))
+
+
+def _bruk(priser, fak, maate=None):
+    """Døgnfaktoren brukt på timeprisene (se MAATE). Med tillegg holdes timer som ikke var negative på 0 eller over."""
+    maate = maate or MAATE
+    ny = priser.copy()
+    dag = np.arange(len(priser)) // 24
     for n in ny.columns:
         kilde = n if n in fak else ERSTATNING.get(n)
-        if kilde in fak:
-            ny[n] = ny[n].values * fak[kilde].values
+        if kilde not in fak:
+            continue
+        p, f = ny[n].values, fak[kilde].values
+        if maate == "faktor":
+            ny[n] = p * f
+        elif maate == "tillegg":
+            snitt = pd.Series(p).groupby(dag).transform("mean").values
+            ny[n] = np.maximum(p + snitt * (f - 1.0), np.minimum(p, 0.0))
+        else:
+            raise ValueError(f"ukjent måte: {maate}")
     return ny
 
 
@@ -174,10 +195,4 @@ def normalpriser(d, refaar=None):
     from kraftnorge.inndata import NORMALPERIODE
     refaar = refaar or d.tid[0].year
     aar = range(NORMALPERIODE[0], NORMALPERIODE[1] + 1)
-    snitt = sum(faktor(d.tid, refaar, a) for a in aar) / len(aar)
-    ny = d.nabopriser.copy()
-    for n in ny.columns:
-        kilde = n if n in snitt else ERSTATNING.get(n)
-        if kilde in snitt:
-            ny[n] = ny[n].values * snitt[kilde].values
-    return ny
+    return _bruk(d.nabopriser, sum(faktor(d.tid, refaar, a) for a in aar) / len(aar))
