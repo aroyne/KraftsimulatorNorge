@@ -210,24 +210,32 @@ normalscenarioet og magasiner nær tomme.
 endret. Valideringen av 2023 med systemSDP og NTC ble bedre: snitt avvik i månedspris / fylling 25,8 / 10,1 → 21,1 /
 7,4 (Norge) og 18,0 / 8,8 → 18,3 / 6,6 (med Sverige).
 
-Etter rettingen:
+**Forventningen gjelder bare det første året** (standard i `kjor_rekke`, `forventning="første"`). Scenarioets
+forventning til årene etter (×1,6 / ×1 / ×0,6) brukes i vannverdiene det første året. Deretter ventes neste år å
+bli som i år (×1), mens prisnivået på kontinentet blir værende. Når prisene ikke steg eller falt videre slik
+produsentene ventet, justerer de forventningen. Gjentas forventningen hvert år (`--hvert-aar`), holder krisen
+igjen vann år for år (fyllingen 1. januar stiger mot 76 %), og lav tapper (mot 51 %, med tørre perioder opp mot 109
+EUR/MWh, nesten tre ganger kontinentet).
 
-| Snittpris Norge (EUR/MWh) | Median (10–90 %) | Standardavvik | Maks | Fylling 1. jan, snitt (%) |
+Med sentrert budkurve og forventningen bare det første året:
+
+| Snittpris Norge (EUR/MWh) | Median (10–90 %) | Standardavvik | Maks | Fylling 1. jan, snitt (min–maks, %) |
 |---|---|---|---|---|
 | Krise, uavhengige | 169 (145–197) | 24 | 228 | 68 |
-| Krise, etter hverandre | 158 (124–200) | 28 | 214 | 76 |
+| Krise, etter hverandre | 149 (127–198) | 27 | 209 | 63 (32–88) |
 | Normal, uavhengige | 61 (53–74) | 10 | 90 | 68 |
-| Normal, etter hverandre | 65 (55–88) | 13 | 98 | 62 |
+| Normal, etter hverandre | 65 (55–88) | 13 | 98 | 62 (31–89) |
 | Lav, uavhengige | 25 (21–35) | 7 | 51 | 68 |
-| Lav, etter hverandre | 34 (26–68) | 20 | 109 | 51 |
+| Lav, etter hverandre | 35 (29–51) | 9 | 60 | 61 (30–89) |
 
-- **Normal er nå nesten i balanse:** et år ender i snitt på 63 % (Norge), og etter hverandre ligger fyllingen 1. januar
-  rundt 62 %. Året etter et tørt år blir 20–25 EUR/MWh dyrere enn
-  hver for seg (1997, 2003–04, 2011: 78–98), fordi det starter med 31–47 % fylling, men ikke ekstremt (maks 98).
-- **Krise og lav er ikke i balanse, fordi forventningen gjentas hvert år:** «prisene stiger videre» (×1,6) holder
-  igjen vann hvert år (fyllingen stiger mot 76 %), og «prisene faller videre» (×0,6) tapper hvert år (mot 51 %, med
-  tørre perioder opp mot 109 EUR/MWh, nesten tre ganger kontinentet). For ett enkelt år er forventningen rimelig, men ikke
-  for 29 år på rad. Det må avklares hvordan forventningen skal virke over flere år.
+- **Alle tre er nå i balanse:** fyllingen 1. januar ligger i snitt på 61–63 % (normalfylling 68 %), og den varierer
+  med været (30–89 %).
+- **Etter det første året er krise og lav som prisnivået med normal forventning:** krisen gir 149 og lav 35, som i
+  rutenettet over (148 og 33). Det første året (1991) gir 193 / 72 / 33. Forventningen gir altså et utslag det året den
+  kommer; holder den ikke stikk, forsvinner virkningen.
+- **Året etter et tørt år blir dyrere** enn hvis det sto alene (normal: 1997, 2003–04 og 2011 er 20–25 EUR/MWh dyrere,
+  78–98), fordi det starter med 31–47 % fylling. 2003 er det dyreste året i alle tre scenarioene når årene kommer etter
+  hverandre (etter det tørre 2002), mens 1996 er dyrest når hvert år står alene.
 
 ## Utbygging i Norge trekker forventningen ned
 

@@ -14,7 +14,8 @@ I tillegg:  --forventning   kjør hvert prisnivå med alle tre forventningene (3
                             --bare-tilsig   sammen med --vaeraar: bare tilsiget varierer (1991–2020)
                             --fast-kontinent  sammen med --vaeraar: kontinentprisene følger ikke været
             --rekke         værårene etter hverandre (slutten av ett år er starten på neste), sammenlignet med
-                            --vaeraar (hvert år fra normal fylling; kjør den først)
+                            --vaeraar (hvert år fra normal fylling; kjør den først). Forventningen (×1,6 / ×0,6)
+                            gjelder bare det første året; --hvert-aar gjentar den hvert år
                             --sdp-vaer=kontinent|alt|ingen  hva vannverdiene ser per værår (standard: kontinentpriser)
 """
 
@@ -33,6 +34,7 @@ AAR = int(next((a for a in sys.argv[1:] if a.isdigit()), 2023))
 ALLE = "--forventning" in sys.argv
 VAERAAR = "--vaeraar" in sys.argv
 REKKE = "--rekke" in sys.argv
+FORVENTNING = "hvert" if "--hvert-aar" in sys.argv else "første"
 BARE_TILSIG = "--bare-tilsig" in sys.argv
 FAST_KONTINENT = "--fast-kontinent" in sys.argv
 SDP_VAER = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--sdp-vaer=")), "kontinent")
@@ -89,7 +91,7 @@ def vaeraar(d):
 
 def _en_rekke(navn):
     d = inndata.lag(AAR, med_sverige=True)
-    return navn, scenario.kjor_rekke(d, navn, sdp_vaer=SDP_VAER)
+    return navn, scenario.kjor_rekke(d, navn, sdp_vaer=SDP_VAER, forventning=FORVENTNING)
 
 
 def rekke():

@@ -142,10 +142,12 @@ def vaer_for_sdp(ds, hva="kontinent"):
     return ut
 
 
-def _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet):
-    """Scenarioets inndata og vannverdier for værårskjøringer. Returnerer (ds, tabell, værvalg for _ARBEID)."""
+def _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet, neste_aar=None):
+    """Scenarioets inndata og vannverdier for værårskjøringer. Returnerer (ds, tabell, værvalg for _ARBEID).
+    neste_aar: overstyrer scenarioets forventning (f.eks. 1.0 for årene etter det første i kjor_rekke)."""
     from kraftnorge import systemsdp
-    ds, neste_aar = anvend(d, navn)
+    ds, na = anvend(d, navn)
+    neste_aar = na if neste_aar is None else neste_aar
     kontinent = kontinent and vind
     if kontinent:  # vannverdier med normalværsprofil på kontinentet (brukes bare uten sdp_vaer)
         from kraftnorge import kontinent as kont
@@ -166,16 +168,25 @@ def _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet):
 
 
 def kjor_rekke(d, navn, aar=None, beta=0.02, vind=True, forbruk=True, kontinent=True, sdp_vaer="kontinent",
-               forventet=None, logg=False):
+               forventet=None, forventning="første", logg=False):
     """Værårene etter hverandre i den rekkefølgen de kom (standard 1991–2019): fyllingen ved slutten av ett år er
     startfyllingen neste år (det første året starter med normal fylling). Da kommer det med at tørre (og våte) år
-    ofte kommer etter hverandre. Kjøres i én prosess (ca. 1 min per år).
+    ofte kommer etter hverandre. Kjøres i én prosess (ca. 10 s per år).
+    forventning: «første» (standard): scenarioets forventning til årene etter (×1,6 / ×1 / ×0,6) gjelder bare det
+    første året; deretter ventes neste år å bli som i år (×1), mens prisnivået på kontinentet blir værende. «hvert»:
+    forventningen gjentas hvert år (prisene ventes å stige/falle videre hvert år, uten at de gjør det; da tapper
+    lav og fyller krise magasinene år for år).
     Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
     aar = list(aar or range(1991, 2020 if vind else 2021))
     ds, tab, vaer = _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet)
-    _start(ds, tab, beta, vaer)
+    tab_senere = tab
+    if forventning == "første" and SCENARIOER[navn]["neste_aar"] != 1.0:
+        tab_senere = _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet, neste_aar=1.0)[1]
+    elif forventning not in ("første", "hvert"):
+        raise ValueError(f"ukjent forventning: {forventning}")
     rader, uker, fylling = {}, {}, "normal"
-    for a in aar:
+    for i, a in enumerate(aar):
+        _start(ds, tab if i == 0 else tab_senere, beta, vaer)
         rad, uke, fylling = _simuler_vaeraar(a, fylling)
         rader[a], uker[a] = rad, uke
         if logg:
