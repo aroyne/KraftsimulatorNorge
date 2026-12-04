@@ -13,6 +13,8 @@ I tillegg:  --forventning   kjør hvert prisnivå med alle tre forventningene (3
                             og prisene på kontinentet følger også værået (kraftnorge/kontinent.py)
                             --bare-tilsig   sammen med --vaeraar: bare tilsiget varierer (1991–2020)
                             --fast-kontinent  sammen med --vaeraar: kontinentprisene følger ikke været
+            --rekke         værårene etter hverandre (slutten av ett år er starten på neste), sammenlignet med
+                            --vaeraar (hvert år fra normal fylling; kjør den først)
                             --sdp-vaer=kontinent|alt|ingen  hva vannverdiene ser per værår (standard: kontinentpriser)
 """
 
@@ -30,6 +32,7 @@ from kraftnorge import sonemodell as sm, systemsdp  # noqa: E402
 AAR = int(next((a for a in sys.argv[1:] if a.isdigit()), 2023))
 ALLE = "--forventning" in sys.argv
 VAERAAR = "--vaeraar" in sys.argv
+REKKE = "--rekke" in sys.argv
 BARE_TILSIG = "--bare-tilsig" in sys.argv
 FAST_KONTINENT = "--fast-kontinent" in sys.argv
 SDP_VAER = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--sdp-vaer=")), "kontinent")
@@ -84,8 +87,57 @@ def vaeraar(d):
     print(f"\n→ {UT.relative_to(DATA.parent)}/")
 
 
+def _en_rekke(navn):
+    d = inndata.lag(AAR, med_sverige=True)
+    return navn, scenario.kjor_rekke(d, navn, sdp_vaer=SDP_VAER)
+
+
+def rekke():
+    """Værårene etter hverandre for hvert scenario (parallelt), sammenlignet med uavhengige værår."""
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(len(scenario.SCENARIOER)) as ex:
+        res = dict(ex.map(_en_rekke, scenario.SCENARIOER))
+    kol = ["Norge (EUR/MWh)", "Fylling Norge 1. jan (%)", "Laveste fylling Norge (%)", "Fylling Norge 31. des (%)"]
+    sam, aarvis = {}, {}
+    for navn, (tab, uke) in res.items():
+        tab.to_csv(UT / f"rekke_{navn}_{AAR}.csv", float_format="%.1f")
+        fri = pd.read_csv(UT / f"vaeraar_{navn}_{AAR}.csv", index_col=0)
+        for v, t in [("uavhengige", fri), ("etter hverandre", tab)]:
+            p = t["Norge (EUR/MWh)"]
+            q = p.quantile([0.1, 0.5, 0.9])
+            sam[(navn, v)] = {"median": q[0.5], "10 %": q[0.1], "90 %": q[0.9], "std": p.std(), "maks": p.max(),
+                              "dyreste år": int(p.idxmax()),
+                              "laveste fylling (%)": t["Laveste fylling Norge (%)"].min()}
+        aarvis[navn] = pd.DataFrame({"uavhengige": fri["Norge (EUR/MWh)"], "etter hverandre": tab["Norge (EUR/MWh)"],
+                                     "fylling 1. jan": tab["Fylling Norge 1. jan (%)"]})
+    sam = pd.DataFrame(sam).T
+    sam.to_csv(UT / f"rekke_sammendrag_{AAR}.csv", float_format="%.1f")
+    pd.set_option("display.width", 200)
+    print(sam.round(1).to_string())
+    for navn, t in aarvis.items():
+        t["forskjell"] = t["etter hverandre"] - t["uavhengige"]
+        print(f"\n{navn}: årene med størst forskjell")
+        print(t.reindex(t["forskjell"].abs().sort_values(ascending=False).index[:8]).round(1).to_string())
+
+    fig, ax = plt.subplots(figsize=(11, 4.5))
+    for navn, t in aarvis.items():
+        ax.plot(t.index, t["uavhengige"], color=FARGE[navn], lw=1, ls="--", marker="o", ms=3)
+        ax.plot(t.index, t["etter hverandre"], color=FARGE[navn], lw=2, marker="o", ms=3,
+                label=f"{navn}: etter hverandre (heltrukket) / uavhengige (stiplet)")
+    ax.set_ylabel("Pris Norge, EUR/MWh (årssnitt)")
+    ax.set_xlabel("Værår")
+    ax.set_title(f"Værårene 1991–2019 etter hverandre og hver for seg (grunnlag {AAR})", loc="left", fontsize=10)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(fontsize=8, frameon=False)
+    fig.tight_layout()
+    fig.savefig(UT / f"rekke_{AAR}.png", dpi=130)
+    print(f"\n→ {UT.relative_to(DATA.parent)}/")
+
+
 def main():
     UT.mkdir(parents=True, exist_ok=True)
+    if REKKE:
+        return rekke()
     d = inndata.lag(AAR, med_sverige=True)
     if VAERAAR:
         return vaeraar(d)

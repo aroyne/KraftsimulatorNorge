@@ -181,6 +181,30 @@ kontinentpris per værår også i vannverdiene (standard):
   eksporten er lavere, og magasinene er fullere ved nyttår (66 mot 51–56 %).
 - Flomtap er nesten null; vannet brukes i alle scenarioene.
 
+### Værårene etter hverandre
+
+`python verktoy/scenarioer.py --rekke` (`scenario.kjor_rekke`): værårene 1991–2019 i den rekkefølgen de kom, med
+fyllingen ved slutten av ett år som startfylling neste år (første år: normal fylling, 68 %). Ca. 5 minutter per scenario.
+
+| Snittpris Norge (EUR/MWh) | Median (10–90 %) | Standardavvik | Maks | Laveste fylling (%) |
+|---|---|---|---|---|
+| Krise, uavhengige | 148 (128–175) | 22 | 210 | 10 |
+| Krise, etter hverandre | 151 (128–199) | 26 | 206 | 5 |
+| Normal, uavhengige | 52 (45–65) | 10 | 89 | 8 |
+| Normal, etter hverandre | 64 (53–124) | 28 | 147 | 2 |
+| Lav, uavhengige | 21 (17–32) | 8 | 56 | 6 |
+| Lav, etter hverandre | 51 (27–122) | 36 | 142 | 1 |
+
+- **Tørre år etter hverandre blir svært dyre:** i normalscenarioet gir 1996–97, 2002–04 og 2010–11 130–147 EUR/MWh,
+  med magasiner nær tomme. I lavscenarioet blir prisen i Norge over tre ganger kontinentets (140 mot 40).
+- **Men det kommer mest av en ubalanse i modellen.** Med uavhengige år ender magasinene i snitt lavere enn de
+  startet: krise 65 %, normal 57 % og lav 52 %, mot 68 % ved start. Bare krisen er i balanse. Etter hverandre
+  synker fyllingen 1. januar derfor til rundt 50 % i normal og 45 % i lav, og når tørre år kommer, er det lite å gå på.
+  - I normal er det en ren modellfeil: SDP-en er syklisk og regner med at året går i balanse, men timemodellen
+    bruker ca. 11 prosentpoeng (ca. 9 TWh) mer vann per år.
+  - I lav og krise kommer det i tillegg av forventningen: «prisene faller videre neste år» (×0,6) gjentas hvert år,
+    selv om de aldri faller. For én enkelt år er det en rimelig forventning, men ikke for 29 år på rad.
+
 ## Utbygging i Norge trekker forventningen ned
 
 > Kode: `kraftnorge/utbygging.py`, `scenario.kjor(..., forventet=...)`, `python verktoy/utbygging.py [scenario]`.

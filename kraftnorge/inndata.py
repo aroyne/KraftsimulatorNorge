@@ -394,7 +394,8 @@ def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True):
         døgn (temperatur), dempet med TEMPERATURFOLSOMHET. FRAMs værårsprofiler har større sesongsving enn
         dagens forbruk (toppen i 2010 ville blitt 33 GW for Norge), så bare avviket brukes.
     Nivåene (energi per år i et normalår) er altså grunnlagets; værået gir variasjonen. Priser og kapasitet
-    beholdes. startfylling: «normal» (normalfyllingen ved årets start, nøytralt for scenarioer) eller «aaret»."""
+    beholdes. startfylling: «normal» (normalfyllingen ved årets start, nøytralt for scenarioer), «aaret», eller en
+    Series med fyllingsgrad per område (f.eks. fra slutten av forrige værår, se scenario.kjor_rekke)."""
     from copy import copy
     dag = tilsig_vaeraar(aar)
     i = np.minimum(d.tid.dayofyear.values, 365) - 1  # dagnummer i værårets 365 dager
@@ -411,7 +412,9 @@ def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True):
                            [f"{o}_consumption_profile" for o in O], aar, d.tid)
         faktor = 1.0 + TEMPERATURFOLSOMHET * (avvik.values - 1.0)
         ny.forbruk = pd.DataFrame(d.forbruk[O].values * faktor, index=d.tid, columns=O)
-    if startfylling == "normal":
+    if isinstance(startfylling, pd.Series):  # f.eks. fyllingen ved slutten av forrige værår
+        ny.fylling0 = startfylling[d.omraader].astype(float).copy()
+    elif startfylling == "normal":
         ny.fylling0 = d.normal[d.omraader].iloc[0].copy()
     elif startfylling != "aaret":
         raise ValueError(f"ukjent startfylling: {startfylling}")

@@ -107,17 +107,25 @@ def _start(ds, tab, beta, vaer):
     _ARBEID.update(ds=ds, tab=tab, beta=beta, vaer=vaer)
 
 
-def _ett_vaeraar(aar):
+def _simuler_vaeraar(aar, startfylling="normal"):
+    """Ett værår med oppsettet i _ARBEID. Returnerer (nøkkeltall, ukespris Norge, fylling per område ved slutten)."""
     from kraftnorge import inndata, sonemodell as sm, systemsdp
     vaer = dict(_ARBEID["vaer"])
     kontinent_med = vaer.pop("kontinent", False)
-    dv = inndata.vaeraar(_ARBEID["ds"], aar, **vaer)
+    dv = inndata.vaeraar(_ARBEID["ds"], aar, startfylling=startfylling, **vaer)
     if kontinent_med:
         from kraftnorge import kontinent
         dv.nabopriser = kontinent.vaerpriser(dv, aar)
     r = sm.simuler(dv, beta=_ARBEID["beta"], systemverdi=systemsdp.med_klasse(_ARBEID["tab"], dv))
     rad, no = nokkeltall(dv, r)
-    return aar, rad, no.resample("W").mean()
+    M = dv.magasin[OMRAADER]
+    rad["Fylling Norge 1. jan (%)"] = 100 * float((dv.fylling0[OMRAADER] * M).sum() / M.sum())
+    return rad, no.resample("W").mean(), r.fylling[dv.omraader].iloc[-1]
+
+
+def _ett_vaeraar(aar):
+    rad, uke, _ = _simuler_vaeraar(aar)
+    return aar, rad, uke
 
 
 def vaer_for_sdp(ds, hva="kontinent"):
@@ -134,21 +142,12 @@ def vaer_for_sdp(ds, hva="kontinent"):
     return ut
 
 
-def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, kontinent=True,
-                 sdp_vaer="kontinent", forventet=None, logg=False):
-    """Ett scenario over mange værår (tilsig, og som standard vind og forbruk, fra FRAM; normal startfylling).
-    kontinent=True: nabolandenes priser følger også været (kraftnorge/kontinent.py; krever vind).
-    sdp_vaer: «kontinent» (standard) eller «alt»: hvert tilsigsscenario i SDP-en har også kontinentpriser (og vind og
-    forbruk) fra samme værår (vaer_for_sdp). None: vannverdier på normalværsprofilen (for glatt, gir for høye
-    vannverdier). Brukes bare når kontinent=True.
-    forventet: utbygging som ventes i årene etter (se kjor).
-    Vannverdiene regnes én gang. aar: standard 1991–2019 (vind mangler for 2020), 1991–2020 med bare tilsig.
-    Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
-    aar = aar or range(1991, 2020 if vind else 2021)
+def _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet):
+    """Scenarioets inndata og vannverdier for værårskjøringer. Returnerer (ds, tabell, værvalg for _ARBEID)."""
     from kraftnorge import systemsdp
     ds, neste_aar = anvend(d, navn)
     kontinent = kontinent and vind
-    if kontinent:  # vannverdier med normalværsprofil på kontinentet (samme sesongform som værårene)
+    if kontinent:  # vannverdier med normalværsprofil på kontinentet (brukes bare uten sdp_vaer)
         from kraftnorge import kontinent as kont
         ds_vv = copy(ds)
         ds_vv.nabopriser = kont.normalpriser(ds)
@@ -163,9 +162,43 @@ def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbru
             vaer_neste = {a: utbygging.bygg(x, **forventet) for a, x in vaer_sdp.items()}
     tab = systemsdp.beregn(ds_vv, beta=beta, neste_aar=neste_aar, vaer=vaer_sdp, d_neste=d_neste,
                            vaer_neste=vaer_neste)
+    return ds, tab, {"vind": vind, "forbruk": forbruk, "kontinent": kontinent}
+
+
+def kjor_rekke(d, navn, aar=None, beta=0.02, vind=True, forbruk=True, kontinent=True, sdp_vaer="kontinent",
+               forventet=None, logg=False):
+    """Værårene etter hverandre i den rekkefølgen de kom (standard 1991–2019): fyllingen ved slutten av ett år er
+    startfyllingen neste år (det første året starter med normal fylling). Da kommer det med at tørre (og våte) år
+    ofte kommer etter hverandre. Kjøres i én prosess (ca. 1 min per år).
+    Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
+    aar = list(aar or range(1991, 2020 if vind else 2021))
+    ds, tab, vaer = _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet)
+    _start(ds, tab, beta, vaer)
+    rader, uker, fylling = {}, {}, "normal"
+    for a in aar:
+        rad, uke, fylling = _simuler_vaeraar(a, fylling)
+        rader[a], uker[a] = rad, uke
+        if logg:
+            print(f"  {navn} {a}: Norge {rad['Norge (EUR/MWh)']:.0f} EUR/MWh, fylling 1. jan "
+                  f"{rad['Fylling Norge 1. jan (%)']:.0f} %", flush=True)
+    return pd.DataFrame(rader).T, pd.DataFrame(uker)
+
+
+def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, kontinent=True,
+                 sdp_vaer="kontinent", forventet=None, logg=False):
+    """Ett scenario over mange værår (tilsig, og som standard vind og forbruk, fra FRAM; normal startfylling).
+    kontinent=True: nabolandenes priser følger også været (kraftnorge/kontinent.py; krever vind).
+    sdp_vaer: «kontinent» (standard) eller «alt»: hvert tilsigsscenario i SDP-en har også kontinentpriser (og vind og
+    forbruk) fra samme værår (vaer_for_sdp). None: vannverdier på normalværsprofilen (for glatt, gir for høye
+    vannverdier). Brukes bare når kontinent=True.
+    forventet: utbygging som ventes i årene etter (se kjor).
+    Vannverdiene regnes én gang. aar: standard 1991–2019 (vind mangler for 2020), 1991–2020 med bare tilsig.
+    Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
+    aar = aar or range(1991, 2020 if vind else 2021)
+    ds, tab, vaer = _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet)
     arbeidere = arbeidere or max(1, (os.cpu_count() or 2) - 1)
     rader, uker = {}, {}
-    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, {"vind": vind, "forbruk": forbruk, "kontinent": kontinent})) as ex:
+    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, vaer)) as ex:
         for a, rad, uke in ex.map(_ett_vaeraar, list(aar)):
             rader[a], uker[a] = rad, uke
             if logg:
