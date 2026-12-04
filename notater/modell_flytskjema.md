@@ -121,6 +121,7 @@ flowchart LR
     NIVA --> INN2
     INN2 --> SDP2["SystemSDP<br/>vannverdier"]
     FORV --> SDP2
+    BRUKER -. "ventet utbygging<br/>(årene etter)" .-> SDP2
     SDP2 --> TIME2["Timemodellen"]
     INN2 --> TIME2
     VAER["Værår 1991–2019<br/>(tilsig, vind og forbruk fra FRAM)"] --> TIME2
@@ -129,6 +130,8 @@ flowchart LR
 ```
 
 Høyere forventet pris → mer vann spares → høyere pris nå. Forventningen alene flytter prisen i Norge med ±20–25 %.
+Brukerens utbygging kan være på plass (inndata) eller bare ventet: da regnes vannverdiene med det utbygde systemet i
+årene etter (stiplet pil), og 20 TWh ventet vind trekker prisen ned ca. 19 % før noe er bygget.
 Hvert scenario kan kjøres over værårene 1991–2019 (`--vaeraar`): tilsig, vind og forbruk fra samme værår i FRAM, slik
 at spredningen mellom tørre, kalde og vindstille år og våte, milde og vindfulle år kommer med. Prisene på
 kontinentet følger samme værår (residuallasten i nabolandene); vannverdiene regnes med kontinentprisene fra
@@ -145,6 +148,9 @@ hvert værår (døgnsvingningen kalibrert mot referanseåret).
 | Forventet pris i regelen | regionens pris | områdets egen (`--egen`), hele systemets | `simuler_iterativt(forventning_fra=)` |
 | Bud fra regulert vannkraft | budkurve, 5 trinn, spredning 0,5 | én vannverdi (`--ettbud`) | `simuler(budtrinn=, budspredning=)` |
 | Fyllingen regelen trekker mot | historisk median per uke | forventet fylling gitt startfyllingen (`--betinget`) | `inndata.lag(maalfylling=)` |
+| Utbygging i Norge | ingen | vind, forbruk, kabler, på plass eller ventet | `utbygging.bygg`, `scenario.kjor(forventet=)`, `verktoy/utbygging.py` |
+| Værår | grunnlagsåret | 1991–2019 med tilsig, vind, forbruk og kontinentpriser (`--vaeraar`) | `scenario.kjor_vaeraar`, `kontinent` |
+| Været i vannverdiene (værår) | kontinentpris per værår | normalvær (`--sdp-vaer=ingen`), også vind og forbruk (`alt`) | `systemsdp.beregn(vaer=)` |
 | Tilsig i historiske år | fordelt etter faktisk produksjon per område (ENTSO-E) | etter normal andel | `tilsig_fra_balanse(per_omraade=)` |
 
 ## Slik oppdateres skjemaet

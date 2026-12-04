@@ -181,6 +181,46 @@ kontinentpris per værår også i vannverdiene (standard):
   eksporten er lavere, og magasinene er fullere ved nyttår (66 mot 51–56 %).
 - Flomtap er nesten null; vannet brukes i alle scenarioene.
 
+## Utbygging i Norge trekker forventningen ned
+
+> Kode: `kraftnorge/utbygging.py`, `scenario.kjor(..., forventet=...)`, `python verktoy/utbygging.py [scenario]`.
+
+Utbygging i Norge (ny vind, nytt forbruk, nye kabler) velger brukeren selv (`utbygging.bygg`). Den påvirker
+prisene på to måter:
+
+- **På plass:** utbyggingen er der i året som simuleres. Vannverdiene regnes da også med det utbygde systemet i
+  årene etter, så forventningen kommer med av seg selv.
+- **Forventet:** utbyggingen er vedtatt eller under bygging, men ikke ferdig. Året som simuleres er dagens system,
+  men årene etter i vannverdiberegningen har utbyggingen (`systemsdp.beregn(d_neste=...)`). Vann som spares til neste
+  år møter da mer vindkraft, og vannverdien faller allerede nå.
+
+Forventningen er altså ikke en fast faktor, som for kontinentet, men et annet kraftsystem i årene etter. Hvor mye
+det trekker prisen ned, følger av modellen.
+
+Normalscenarioet, grunnlag 2023. Ny vind er fordelt med 50 % i NO2 (havvind), 20 % i NO3 og 30 % i NO4; nytt
+forbruk er flatt over året.
+
+| Utbygging | Snittpris Norge, forventet | Snittpris Norge, på plass | Nettoeksport, forventet / på plass (TWh) |
+|---|---|---|---|
+| Ingen | 54 | 54 | 27 |
+| +10 TWh vind | 49 | 43 | 30 / 36 |
+| +20 TWh vind | 44 | 32 | 32 / 44 |
+| +40 TWh vind | 36 | 10 | 37 / 57 |
+| +20 TWh forbruk (industri) | 63 | 73 | 21 / 9 |
+| +20 TWh vind og +20 TWh forbruk | 54 | 54 | 27 / 27 |
+| +1400 MW kabel NO2–DE | 56 | 58 (NO2 65) | 25 / 27 |
+
+- **Forventningen alene gir omtrent halvparten av virkningen** for 10–20 TWh vind: 20 TWh ventet vind gir 19 % lavere
+  pris før en eneste ny turbin er på plass. Det er omtrent like mye som å vente at prisene på kontinentet faller med
+  40 % (lav forventning, ×0,6, gir 42).
+- Produsentene bruker mer vann nå når de venter ny vind (vannkraften øker fra 145 til 151 TWh med 20 TWh ventet
+  vind), eksporterer mer og går inn i neste år med tommere magasiner (46 mot 52 % ved nyttår).
+- Ventet nytt forbruk virker motsatt: 20 TWh ventet industri gir 16 % høyere pris nå, og vannet spares.
+- Vind og forbruk som veier hverandre opp, gir nesten ingen endring.
+- En ny kabel til Tyskland trekker prisen opp i Norge, mest i NO2; forventningen alene gir ca. halvparten.
+- Med 40 TWh ny vind på plass og dagens kabler blir det store overskudd, og prisen faller mot 10 EUR/MWh. Da må
+  eksporten gjennom kablene, og nabolandenes prisfunksjon (β) bestemmer hvor mye prisen faller.
+
 ## Begrensninger
 
 - Sol i Norden varierer ikke mellom værårene. Den installerte vindkraften og forbruksnivået er fra grunnlaget.
@@ -195,6 +235,9 @@ kontinentpris per værår også i vannverdiene (standard):
 - Forskjellen mellom nord og sør er liten med FRAM-kapasitet (2–25 EUR/MWh mellom NO2 og NO4).
 - Prisprofilen er skalert likt for alle nabolandene og alle timer; i virkeligheten endres også formen (f.eks. flere timer
   med lave priser med mye sol og vind).
+- Utbyggingen ventes fullt ut i alle årene etter (ingen gradvis innfasing eller usikkerhet om den blir noe av). Ny
+  vind har samme timeprofil som områdets vind i dag. Nye kabler kan bare legges på forbindelser som finnes.
+- Ventet utbygging endrer ikke prisene på kontinentet; mye ny eksport fra Norge senker dem bare gjennom β.
 - Grunnlaget bruker fortsatt produksjonsdata fra Energy-Charts (bare internt), så resultatene ligger i `data/privat/`.
 
 ## Neste steg (forslag)
@@ -202,6 +245,7 @@ kontinentpris per værår også i vannverdiene (standard):
 1. ~~Flere værår~~ (gjort: tilsig, vind, forbruk og kontinentpriser). Mulig videre: la vannverdiene se sammenhengen
    mellom tilsig og kontinentpris (kontinentpris per tilsigsklasse i SDP-en), og kjør værår etter hverandre (tørt år
    etter tørt år).
-2. **Utbygging i Norge påvirker forventningen:** mye ny kraft bør trekke forventningen ned.
+2. ~~Utbygging i Norge påvirker forventningen~~ (gjort). Mulig videre: gradvis innfasing og sannsynlighet for at
+   utbyggingen blir noe av, nye forbindelser (ikke bare mer kapasitet på dem som finnes), og sol.
 3. **Grunnlag uten Energy-Charts:** forbruk og produksjon fra ENTSO-E, slik at resultatene kan publiseres.
 4. **Formen på prisprofilen** per scenario (mer variasjon og flere lave timer i «lav»).

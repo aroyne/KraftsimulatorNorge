@@ -13,8 +13,9 @@ I 2022 ventet produsentene at prisene skulle bli enda høyere, og forholdet mell
 slutten og starten av året var ca. 1,7. Med den forventningen treffer modellen 2022 langt bedre
 (notater/systemsdp.md). Krise og lav er satt symmetrisk rundt normalen (×1,6 og ×0,6).
 
-Utbygging i Norge (ny vind, nye kabler) er ikke en del av scenarioene; den skal brukeren kunne velge selv.
-Mye ny utbygging bør på sikt også trekke forventningen ned (ikke laget ennå).
+Utbygging i Norge (ny vind, nytt forbruk, nye kabler) er ikke en del av scenarioene; brukeren velger den selv
+(kraftnorge/utbygging.py). Ventet utbygging trekker forventningen ned: vannverdiene regnes med det utbygde
+systemet i årene etter (kjor(..., forventet=...)).
 
 Kjør:  python verktoy/scenarioer.py              # ett værår (grunnlagets tilsig)
        python verktoy/scenarioer.py --vaeraar    # værårene 1991–2019 (tilsig, vind, forbruk)
@@ -67,11 +68,14 @@ def anvend(d, navn, profilaar=None):
     return ny, s["neste_aar"]
 
 
-def kjor(d, navn, beta=0.02, logg=False):
-    """Simuler ett scenario med vannverdier for hele systemet (systemSDP, ett magasin)."""
-    from kraftnorge import sonemodell as sm, systemsdp
+def kjor(d, navn, beta=0.02, forventet=None, logg=False):
+    """Simuler ett scenario med vannverdier for hele systemet (systemSDP, ett magasin).
+    forventet: utbygging som ventes i årene etter (dict med vind, forbruk, kabler; se utbygging.bygg). Året som
+    simuleres er d; vannverdiene regnes med det utbygde systemet i årene etter."""
+    from kraftnorge import sonemodell as sm, systemsdp, utbygging
     ds, neste_aar = anvend(d, navn)
-    tab = systemsdp.beregn(ds, beta=beta, neste_aar=neste_aar, logg=logg)
+    d_neste = utbygging.bygg(ds, **forventet) if forventet else None
+    tab = systemsdp.beregn(ds, beta=beta, neste_aar=neste_aar, d_neste=d_neste, logg=logg)
     return ds, sm.simuler(ds, beta=beta, systemverdi=tab)
 
 
@@ -131,12 +135,13 @@ def vaer_for_sdp(ds, hva="kontinent"):
 
 
 def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, kontinent=True,
-                 sdp_vaer="kontinent", logg=False):
+                 sdp_vaer="kontinent", forventet=None, logg=False):
     """Ett scenario over mange værår (tilsig, og som standard vind og forbruk, fra FRAM; normal startfylling).
     kontinent=True: nabolandenes priser følger også været (kraftnorge/kontinent.py; krever vind).
     sdp_vaer: «kontinent» (standard) eller «alt»: hvert tilsigsscenario i SDP-en har også kontinentpriser (og vind og
     forbruk) fra samme værår (vaer_for_sdp). None: vannverdier på normalværsprofilen (for glatt, gir for høye
     vannverdier). Brukes bare når kontinent=True.
+    forventet: utbygging som ventes i årene etter (se kjor).
     Vannverdiene regnes én gang. aar: standard 1991–2019 (vind mangler for 2020), 1991–2020 med bare tilsig.
     Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
     aar = aar or range(1991, 2020 if vind else 2021)
@@ -150,7 +155,14 @@ def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbru
     else:
         ds_vv = ds
     vaer_sdp = vaer_for_sdp(ds, sdp_vaer) if (sdp_vaer and kontinent) else None
-    tab = systemsdp.beregn(ds_vv, beta=beta, neste_aar=neste_aar, vaer=vaer_sdp)
+    d_neste = vaer_neste = None
+    if forventet:
+        from kraftnorge import utbygging
+        d_neste = utbygging.bygg(ds_vv, **forventet)
+        if vaer_sdp:
+            vaer_neste = {a: utbygging.bygg(x, **forventet) for a, x in vaer_sdp.items()}
+    tab = systemsdp.beregn(ds_vv, beta=beta, neste_aar=neste_aar, vaer=vaer_sdp, d_neste=d_neste,
+                           vaer_neste=vaer_neste)
     arbeidere = arbeidere or max(1, (os.cpu_count() or 2) - 1)
     rader, uker = {}, {}
     with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, {"vind": vind, "forbruk": forbruk, "kontinent": kontinent})) as ex:

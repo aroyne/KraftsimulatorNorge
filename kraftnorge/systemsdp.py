@@ -102,12 +102,15 @@ def verdikurver(d, ureg_uke, E_grid, beta, n_lam=300, prisfaktor=1.0):
     return W, LAM
 
 
-def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfylling=None, vaer=None, logg=False):
+def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfylling=None, vaer=None,
+           d_neste=None, vaer_neste=None, logg=False):
     """Vannverdikurver for systemet. Returnerer dict med S, VV (52 × n_K × n_S), klasse (52), og
     forventet systempris per uke og klasse (for kontroll).
     vaer: dict værår → inndata for det året (f.eks. kontinentpriser, vind og forbruk fra værået). Da regnes
     verdikurven for hvert tilsigsscenario med været fra samme år, og vannverdien i en tilsigsklasse får med
     at tørre år også pleier å være dyre på kontinentet. Mangler et år, brukes d.
+    d_neste, vaer_neste: systemet i årene etter (f.eks. med ventet utbygging, se kraftnorge/utbygging.py). Standard:
+    samme som i år. Magasin og turbiner må være de samme som i d.
     neste_aar: prisnivået på kontinentet i årene etter, i forhold til dette (1: syklisk). «nabo»: nabolandenes
     pris de siste 8 ukene delt på de første 8 (2022: 1,6–1,9, 2023: 0,75–0,8; se notater/systemsdp.md)."""
     O = d.omraader
@@ -124,12 +127,17 @@ def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfyll
     Emaks = float(d.effekt[O].sum()) * 168 * 1.2
     E_grid = np.linspace(0.0, Emaks, n_E)
 
-    def kurver(faktor):
-        return np.stack([verdikurver((vaer or {}).get(scenaar[y], d), ureg[y], E_grid, beta, prisfaktor=faktor)[0]
+    def kurver(faktor, dd, vv):
+        return np.stack([verdikurver((vv or {}).get(scenaar[y], dd), ureg[y], E_grid, beta, prisfaktor=faktor)[0]
                          for y in range(Y)])
 
-    R_aaret = kurver(1.0)
-    R_neste = R_aaret if neste_aar == 1.0 else kurver(neste_aar)
+    R_aaret = kurver(1.0, d, vaer)
+    if d_neste is None and neste_aar == 1.0:
+        R_neste = R_aaret
+    elif d_neste is None:
+        R_neste = kurver(neste_aar, d, vaer)
+    else:
+        R_neste = kurver(neste_aar, d_neste, vaer_neste)
     if logg:
         print(f"  systemSDP: {len(O)} områder, magasin {Smaks / 1e6:.1f} TWh, tilsig {reg.sum() / Y / 1e6:.0f} + "
               f"{ureg.sum() / Y / 1e6:.0f} TWh/år (regulert + uregulert)", flush=True)
