@@ -25,6 +25,7 @@ Kjør:
   python verktoy/hent_entsoe.py 2021 2022 2023  # flere år
   python verktoy/hent_entsoe.py 2023 --bare priser flyt   # bare noen datasett
   python verktoy/hent_entsoe.py 2023 --land sverige       # bare svenske områder, flettes inn i filene
+  python verktoy/hent_entsoe.py 2019 2023 --land nabo --bare forbruk produksjon   # nabolandene (værkalibrering)
 """
 
 import argparse
@@ -47,7 +48,11 @@ SVERIGE = {"SE1": "SE_1", "SE2": "SE_2", "SE3": "SE_3", "SE4": "SE_4"}
 NABO = {"FI": "FI", "DK1": "DK_1", "DK2": "DK_2",
         "DE-LU": "DE_LU", "NL": "NL", "GB": "GB", "PL": "PL", "EE": "EE", "LT": "LT"}
 KODE = NORGE | SVERIGE | NABO
-LAND = {"norge": NORGE, "sverige": SVERIGE}
+# Nabolandene: bare forbruk og produksjon (til å kalibrere hvordan prisene der følger været, se
+# kraftnorge/kontinent.py). GB mangler i ENTSO-E etter 2020.
+NABO_VAER = {n: NABO[n] for n in ["DE-LU", "DK1", "DK2", "NL", "PL", "FI", "LT"]}
+LAND = {"norge": NORGE, "sverige": SVERIGE, "nabo": NABO_VAER}
+STANDARD_LAND = ["norge", "sverige"]
 
 # Alle forbindelser til, fra og mellom norske prisområder (som i FRAM-datasettet)
 FORBINDELSER = [
@@ -60,7 +65,7 @@ FORBINDELSER_SVERIGE = [
     ("SE1", "SE2"), ("SE2", "SE3"), ("SE3", "SE4"), ("SE1", "FI"), ("SE3", "FI"), ("SE3", "DK1"),
     ("SE4", "DK2"), ("SE4", "DE-LU"), ("SE4", "PL"), ("SE4", "LT"),
 ]
-FORBINDELSER_LAND = {"norge": FORBINDELSER, "sverige": FORBINDELSER_SVERIGE}
+FORBINDELSER_LAND = {"norge": FORBINDELSER, "sverige": FORBINDELSER_SVERIGE, "nabo": []}
 DATASETT = ["priser", "forbruk", "produksjon", "flyt", "ntc", "magasin", "kapasitet"]
 ARBEIDERE = 6  # spørringer samtidig (endres med --arbeidere)
 
@@ -162,6 +167,12 @@ def hent_produksjon(k, aar, omraader=NORGE):
             if forbruk is not None:
                 prod = prod.join(forbruk.add_suffix(" (forbruk)"))
             x = prod
+        # noen land (f.eks. DE-LU) gir en blanding av navn og (type, art)-tupler
+        def navn_paa(c):
+            if isinstance(c, tuple):
+                return c[0] + (" (forbruk)" if len(c) > 1 and c[1] == "Actual Consumption" else "")
+            return c
+        x = x.T.groupby([navn_paa(c) for c in x.columns]).sum(min_count=1).T
         x = kutt(til_time(x), aar)
         ut[navn] = x
         print(f"    produksjon {navn}: {x.sum().sum() / 1e6:.1f} TWh, typer: {', '.join(x.columns)}")
@@ -258,8 +269,9 @@ def main():
     p.add_argument("aar", nargs="*", type=int, help="år som skal hentes, f.eks. 2023")
     p.add_argument("--test", action="store_true", help="sjekk bare at nøkkelen virker")
     p.add_argument("--bare", nargs="+", choices=DATASETT, help="hent bare disse datasettene")
-    p.add_argument("--land", nargs="+", choices=list(LAND), default=list(LAND),
-                   help="områdene forbruk, produksjon, flyt, magasin og kapasitet hentes for (standard: begge). "
+    p.add_argument("--land", nargs="+", choices=list(LAND), default=STANDARD_LAND,
+                   help="områdene forbruk, produksjon, flyt, magasin og kapasitet hentes for (standard: norge og sverige; "
+                        "nabo: nabolandene, bruk med --bare forbruk produksjon). "
                         "Priser hentes alltid for alle områder. Bare ett land: kolonnene flettes inn i filene som finnes.")
     p.add_argument("--arbeidere", type=int, default=ARBEIDERE, help=f"spørringer samtidig (standard {ARBEIDERE})")
     a = p.parse_args()
@@ -273,7 +285,7 @@ def main():
     valgt = a.bare or DATASETT
     omr = {n: kode for land in a.land for n, kode in LAND[land].items()}
     forb = [f for land in a.land for f in FORBINDELSER_LAND[land]]
-    flett = set(a.land) != set(LAND)
+    flett = set(a.land) != set(STANDARD_LAND)
     for aar in a.aar:
         mappe = UT / str(aar)
         mappe.mkdir(parents=True, exist_ok=True)

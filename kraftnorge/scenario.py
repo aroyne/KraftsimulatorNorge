@@ -105,23 +105,36 @@ def _start(ds, tab, beta, vaer):
 
 def _ett_vaeraar(aar):
     from kraftnorge import inndata, sonemodell as sm, systemsdp
-    dv = inndata.vaeraar(_ARBEID["ds"], aar, **_ARBEID["vaer"])
+    vaer = dict(_ARBEID["vaer"])
+    kontinent_med = vaer.pop("kontinent", False)
+    dv = inndata.vaeraar(_ARBEID["ds"], aar, **vaer)
+    if kontinent_med:
+        from kraftnorge import kontinent
+        dv.nabopriser = kontinent.vaerpriser(dv, aar)
     r = sm.simuler(dv, beta=_ARBEID["beta"], systemverdi=systemsdp.med_klasse(_ARBEID["tab"], dv))
     rad, no = nokkeltall(dv, r)
     return aar, rad, no.resample("W").mean()
 
 
-def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, logg=False):
+def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, kontinent=True, logg=False):
     """Ett scenario over mange værår (tilsig, og som standard vind og forbruk, fra FRAM; normal startfylling).
+    kontinent=True: nabolandenes priser følger også været (kraftnorge/kontinent.py; krever vind).
     Vannverdiene regnes én gang. aar: standard 1991–2019 (vind mangler for 2020), 1991–2020 med bare tilsig.
     Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
     aar = aar or range(1991, 2020 if vind else 2021)
     from kraftnorge import systemsdp
     ds, neste_aar = anvend(d, navn)
-    tab = systemsdp.beregn(ds, beta=beta, neste_aar=neste_aar)
+    kontinent = kontinent and vind
+    if kontinent:  # vannverdier med normalværsprofil på kontinentet (samme sesongform som værårene)
+        from kraftnorge import kontinent as kont
+        ds_vv = copy(ds)
+        ds_vv.nabopriser = kont.normalpriser(ds)
+    else:
+        ds_vv = ds
+    tab = systemsdp.beregn(ds_vv, beta=beta, neste_aar=neste_aar)
     arbeidere = arbeidere or max(1, (os.cpu_count() or 2) - 1)
     rader, uker = {}, {}
-    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, {"vind": vind, "forbruk": forbruk})) as ex:
+    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, {"vind": vind, "forbruk": forbruk, "kontinent": kontinent})) as ex:
         for a, rad, uke in ex.map(_ett_vaeraar, list(aar)):
             rader[a], uker[a] = rad, uke
             if logg:

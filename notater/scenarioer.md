@@ -67,24 +67,56 @@ med normal fylling ved årets start. Tilsig, vind og forbruk er fra samme værå
 - **Forbruk:** grunnlagets timeforbruk, ganget med avviket i døgnforbruket for værået i forhold til et normalår
   (FRAMs værårsprofiler), dempet til halvparten (`TEMPERATURFOLSOMHET = 0,5`). Rene FRAM-profiler ga for stor
   sesongforskjell (topplast 33 GW i 2010). Med dempingen er årsforbruket 131–140 TWh og topplasten 22–26 GW.
-- Sol er fortsatt fra grunnlaget. Vind mangler for 2020 i FRAM, så det året er ikke med.
+- **Prisene på kontinentet** følger også værået (`kraftnorge/kontinent.py`, se under).
+- Sol i Norden er fortsatt fra grunnlaget. Vind mangler for 2020 i FRAM, så det året er ikke med.
 
 Over 1991–2019 er det klar sammenheng: våte år er også vindfulle (korrelasjon 0,77 mellom årlig tilsig og vind) og milde
 (−0,57 mellom tilsig og forbruk). Vannverdiene regnes én gang per scenario; bare tilsigsklassen (tørt/normalt/vått)
 følger værået (`systemsdp.med_klasse`). Ca. 3–4 minutter per scenario med parallelle prosesser.
 
-Median over værårene (10–90 % i parentes):
+### Prisene på kontinentet i værårene
+
+Hvert naboland (DE-LU, DK1, DK2, NL, PL, FI, LT; GB følger NL) får en døgnfaktor på prisen:
+
+  pris_værår = pris_referanse × exp(ε · (RL_værår − RL_referanse) / snittforbruk)
+
+der RL er residuallasten (forbruk − vind − sol). RL_referanse er referanseårets faktiske døgnverdier fra ENTSO-E. RL_værår
+er det samme med vind og sol fra FRAMs værårsprofiler og forbruket justert med værårets temperaturavvik (som for Norge).
+Referanseårets eget vær byttes altså ut med værårets; timeformen beholdes.
+
+- **ε** er kalibrert på døgndata fra ENTSO-E for 2019, 2020, 2021 og 2023 (`kontinent.kalibrer()`): logaritmen av
+  døgnprisen mot døgnets residuallast, begge som avvik fra månedssnittet, slik at gass- og CO₂-prisen faller bort.
+
+  | | DE-LU | DK1 | DK2 | NL | PL | FI | LT |
+  |---|---|---|---|---|---|---|---|
+  | ε | 1,9 | 0,8 | 1,6 | 2,1 | 1,4 | 3,7 | 2,0 |
+  | R² | 0,70 | 0,41 | 0,49 | 0,53 | 0,55 | 0,42 | 0,48 |
+
+  For Tyskland: residuallast 10 % av snittforbruket over det normale gir ca. 20 % høyere døgnpris.
+- **Normering:** faktoren deles på det prisvektede snittet over 1991–2019, slik at snittprisen over værårene er
+  scenarioets prisnivå. Uten normering falt prisnivået med 9 %: de dyreste døgnene i 2023 var vindstille og ble
+  billigere med tilfeldig vær.
+- **Sesongform:** snittet over værårene gir også en annen sesongform enn 2023 (november–desember 2023 var vindfulle, så
+  normalvær gir ca. 18 % dyrere desember i Tyskland og ca. 12 % billigere sommer). Vannverdiene regnes derfor på
+  normalværsprofilen (`kontinent.normalpriser`), slik at de ser samme sesongform som værårene.
+- **Resultat for kontinentet:** prisnivået varierer 75–87 EUR/MWh i normalscenarioet (snitt 80). 1996 er dyrest
+  (+7 %), 2015 billigst (−6 %). Årsfaktoren i Tyskland har korrelasjon −0,62 med tilsiget i Norge: tørre år er også dyre
+  på kontinentet.
+
+### Resultat
+
+Median over værårene (10–90 % i parentes), med tilsig, vind, forbruk og kontinentpriser fra samme værår:
 
 | | Krise | Normal | Lav |
 |---|---|---|---|
-| Snittpris Norge (EUR/MWh) | 149 (129–175) | 51 (44–64) | 20 (17–30) |
-| NO2 | 169 (142–189) | 60 (48–69) | 25 (19–31) |
-| NO4 | 141 (110–158) | 49 (38–57) | 20 (15–26) |
-| Vinter / sommer, Norge | 176 / 122 | 60 / 41 | 24 / 16 |
-| Vannkraft Norge (TWh) | 140 (131–144) | 147 (138–151) | 151 (142–156) |
-| Nettoeksport Norge (TWh) | 21 (9–27) | 29 (17–33) | 34 (22–37) |
-| Laveste fylling Norge (%) | 25 (16–29) | 23 (13–27) | 22 (11–26) |
-| Fylling 31. desember (%) | 65 (47–86) | 57 (38–81) | 52 (32–77) |
+| Snittpris Norge (EUR/MWh) | 147 (127–173) | 53 (45–65) | 21 (17–30) |
+| NO2 | 164 (139–183) | 60 (49–69) | 25 (19–32) |
+| NO4 | 142 (113–158) | 51 (40–59) | 20 (15–26) |
+| Vinter / sommer, Norge | 174 / 120 | 62 / 43 | 25 / 17 |
+| Vannkraft Norge (TWh) | 136 (126–140) | 145 (136–149) | 151 (141–155) |
+| Nettoeksport Norge (TWh) | 18 (6–22) | 27 (15–31) | 33 (21–37) |
+| Laveste fylling Norge (%) | 27 (16–31) | 23 (13–28) | 21 (11–27) |
+| Fylling 31. desember (%) | 70 (51–88) | 59 (40–83) | 52 (32–78) |
 
 - **Været gir omtrent ±15–25 % rundt medianen** (10–90 %): mindre enn forskjellen mellom forventningene (±20–25 %) og
   mye mindre enn forskjellen mellom prisnivåene. Det tørreste året (1996) er dyrest i alle tre scenarioene.
@@ -92,6 +124,11 @@ Median over værårene (10–90 % i parentes):
   `--vaeraar --bare-tilsig`) var medianen 148 / 51 / 20. Standardavviket mellom årene øker med ca. 30 % (krise 17 → 21,
   normal 7,6 → 9,8, lav 4,8 → 7,1 EUR/MWh). Kalde, tørre år blir dyrere (2010 +16 i krisen, 1996 +8 i normal), og våte,
   vindfulle år blir billigere (2015 −11 i krisen). Rekkefølgen mellom årene er nesten den samme (korrelasjon 0,98–0,99).
+- **Kontinentpriser som følger været endrer eksporten, ikke prisen i Norge.** Med faste kontinentpriser
+  (`--fast-kontinent`) er standardavviket i snittprisen i Norge det samme (krise 21,4 mot 21,5, normal 9,8 mot 9,6).
+  Det som endres er eksport og magasin: det våte, vindfulle 2015 gir 4–6 TWh mindre eksport og 4 prosentpoeng fullere
+  magasiner ved nyttår, fordi kontinentet er billigere. Prisen i Norge settes av vannverdiene, og de avhenger av
+  fyllingen, ikke av hvor dyrt kontinentet er det året.
 - **Spredningen vokser utover året.** Alle værår starter med normal fylling, så januar er nesten lik; fra mai skiller
   tilsiget årene, og spredningen er størst i november–desember.
 - **Forventningen styrer hvor mye vann som brukes:** i krisen produseres 7–11 TWh mindre vannkraft enn i normal og lav,
@@ -100,9 +137,12 @@ Median over værårene (10–90 % i parentes):
 
 ## Begrensninger
 
-- Sol varierer ikke mellom værårene. Den installerte vindkraften og forbruksnivået er fra grunnlaget.
+- Sol i Norden varierer ikke mellom værårene. Den installerte vindkraften og forbruksnivået er fra grunnlaget.
 - Temperaturfølsomheten i forbruket (0,5) er et skjønn; FRAMs værårsprofiler alene gir urealistisk høy topplast.
-- Prisene på kontinentet følger ikke værået. I virkeligheten er et vindstille, kaldt år også dyrere i Tyskland.
+- Vannverdiene vet ikke at et tørt år også pleier å være dyrt på kontinentet: SDP-en har tilsigsklasser, men samme
+  kontinentpris i alle klasser. Derfor gir kontinentprisene i værårene lite utslag i prisen i Norge.
+- Kontinentprisene følger bare residuallasten i hvert land; tilgjengelighet for kjernekraft (som i Frankrike 2022),
+  brenselspriser og flyt mellom nabolandene er ikke med. GB følger NL fordi GB mangler i ENTSO-E etter 2020.
 - Hvert værår simuleres for seg fra normal fylling; et tørt år etter et tørt år er ikke med.
 - Forskjellen mellom nord og sør er liten med FRAM-kapasitet (2–25 EUR/MWh mellom NO2 og NO4).
 - Prisprofilen er skalert likt for alle nabolandene og alle timer; i virkeligheten endres også formen (f.eks. flere timer
@@ -111,8 +151,9 @@ Median over værårene (10–90 % i parentes):
 
 ## Neste steg (forslag)
 
-1. ~~Flere værår~~ (gjort: tilsig, vind og forbruk). Mulig videre: la prisene på kontinentet følge været (vind i
-   Tyskland og Danmark samme værår), og kjør værår etter hverandre (tørt år etter tørt år).
+1. ~~Flere værår~~ (gjort: tilsig, vind, forbruk og kontinentpriser). Mulig videre: la vannverdiene se sammenhengen
+   mellom tilsig og kontinentpris (kontinentpris per tilsigsklasse i SDP-en), og kjør værår etter hverandre (tørt år
+   etter tørt år).
 2. **Utbygging i Norge påvirker forventningen:** mye ny kraft bør trekke forventningen ned.
 3. **Grunnlag uten Energy-Charts:** forbruk og produksjon fra ENTSO-E, slik at resultatene kan publiseres.
 4. **Formen på prisprofilen** per scenario (mer variasjon og flere lave timer i «lav»).
