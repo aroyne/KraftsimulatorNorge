@@ -17,7 +17,7 @@ Utbygging i Norge (ny vind, nye kabler) er ikke en del av scenarioene; den skal 
 Mye ny utbygging bør på sikt også trekke forventningen ned (ikke laget ennå).
 
 Kjør:  python verktoy/scenarioer.py              # ett værår (grunnlagets tilsig)
-       python verktoy/scenarioer.py --vaeraar    # alle værårene 1991–2020
+       python verktoy/scenarioer.py --vaeraar    # værårene 1991–2019 (tilsig, vind, forbruk)
 """
 
 import os
@@ -99,27 +99,29 @@ def nokkeltall(d, r):
 _ARBEID = {}
 
 
-def _start(ds, tab, beta):
-    _ARBEID.update(ds=ds, tab=tab, beta=beta)
+def _start(ds, tab, beta, vaer):
+    _ARBEID.update(ds=ds, tab=tab, beta=beta, vaer=vaer)
 
 
 def _ett_vaeraar(aar):
     from kraftnorge import inndata, sonemodell as sm, systemsdp
-    dv = inndata.vaeraar(_ARBEID["ds"], aar)
+    dv = inndata.vaeraar(_ARBEID["ds"], aar, **_ARBEID["vaer"])
     r = sm.simuler(dv, beta=_ARBEID["beta"], systemverdi=systemsdp.med_klasse(_ARBEID["tab"], dv))
     rad, no = nokkeltall(dv, r)
     return aar, rad, no.resample("W").mean()
 
 
-def kjor_vaeraar(d, navn, aar=range(1991, 2021), beta=0.02, arbeidere=None, logg=False):
-    """Ett scenario over mange værår (tilsig fra FRAM, normal startfylling). Vannverdiene regnes én gang.
+def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, logg=False):
+    """Ett scenario over mange værår (tilsig, og som standard vind og forbruk, fra FRAM; normal startfylling).
+    Vannverdiene regnes én gang. aar: standard 1991–2019 (vind mangler for 2020), 1991–2020 med bare tilsig.
     Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
+    aar = aar or range(1991, 2020 if vind else 2021)
     from kraftnorge import systemsdp
     ds, neste_aar = anvend(d, navn)
     tab = systemsdp.beregn(ds, beta=beta, neste_aar=neste_aar)
     arbeidere = arbeidere or max(1, (os.cpu_count() or 2) - 1)
     rader, uker = {}, {}
-    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta)) as ex:
+    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, {"vind": vind, "forbruk": forbruk})) as ex:
         for a, rad, uke in ex.map(_ett_vaeraar, list(aar)):
             rader[a], uker[a] = rad, uke
             if logg:

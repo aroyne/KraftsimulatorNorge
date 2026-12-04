@@ -9,7 +9,8 @@ Energy-Charts (bare internt). Selve prisprofilen for kontinentet er fra ENTSO-E.
 
 Kjør:  python verktoy/scenarioer.py [år]
 I tillegg:  --forventning   kjør hvert prisnivå med alle tre forventningene (3 × 3)
-            --vaeraar       kjør hvert scenario over værårene 1991–2020 (tilsig fra FRAM, normal startfylling)
+            --vaeraar       kjør hvert scenario over værårene 1991–2019 (tilsig, vind og forbruk fra FRAM)
+                            --bare-tilsig   sammen med --vaeraar: bare tilsiget varierer (1991–2020)
 """
 
 import sys
@@ -26,6 +27,8 @@ from kraftnorge import sonemodell as sm, systemsdp  # noqa: E402
 AAR = int(next((a for a in sys.argv[1:] if a.isdigit()), 2023))
 ALLE = "--forventning" in sys.argv
 VAERAAR = "--vaeraar" in sys.argv
+BARE_TILSIG = "--bare-tilsig" in sys.argv
+PERIODE = "1991–2020" if BARE_TILSIG else "1991–2019"
 UT = DATA / "privat" / "scenarioer"
 FARGE = {"krise": "#c0392b", "normal": "#2a6f97", "lav": "#3a9d5d"}
 
@@ -38,8 +41,8 @@ def vaeraar(d):
     """Hvert scenario over alle værårene: fordeling av nøkkeltallene og ukesprisene."""
     alle, uker = {}, {}
     for navn in scenario.SCENARIOER:
-        print(f"{navn}: 30 værår …", flush=True)
-        tab, uke = scenario.kjor_vaeraar(d, navn)
+        print(f"{navn}: værårene {PERIODE} …", flush=True)
+        tab, uke = scenario.kjor_vaeraar(d, navn, vind=not BARE_TILSIG, forbruk=not BARE_TILSIG)
         tab.to_csv(UT / f"vaeraar_{navn}_{AAR}.csv", float_format="%.1f")
         alle[navn], uker[navn] = tab, uke
     # Sammendrag: median og 10–90 % over værårene
@@ -53,7 +56,7 @@ def vaeraar(d):
             sam[(k, navn)] = f"{q[0.5]:.0f} ({q[0.1]:.0f}–{q[0.9]:.0f})"
     sam = pd.Series(sam).unstack()[list(scenario.SCENARIOER)]
     sam.to_csv(UT / f"vaeraar_sammendrag_{AAR}.csv")
-    print("\nMedian over værårene 1991–2020 (10–90 % i parentes)")
+    print(f"\nMedian over værårene {PERIODE} (10–90 % i parentes)")
     print(sam.loc[kol].to_string())
     tørr = {n: t["Norge (EUR/MWh)"].idxmax() for n, t in alle.items()}
     print("\nDyreste værår per scenario:", tørr)
@@ -65,7 +68,7 @@ def vaeraar(d):
         ax.plot(q[0.5], color=FARGE[navn], lw=2, label=f"{navn} (median, 10–90 % av værårene)")
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b"))
     ax.set_ylabel("Pris Norge, EUR/MWh (ukesnitt)")
-    ax.set_title(f"Tre scenarioer over værårene 1991–2020 (grunnlag {AAR}, NO1–NO5 og SE1–SE4, FRAM-kapasitet)",
+    ax.set_title(f"Tre scenarioer over værårene {PERIODE} (grunnlag {AAR}, NO1–NO5 og SE1–SE4, FRAM-kapasitet)",
                  loc="left", fontsize=10)
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(fontsize=8, frameon=False)

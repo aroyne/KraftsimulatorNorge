@@ -8,7 +8,7 @@
 ```mermaid
 flowchart TD
     subgraph DATA["Datagrunnlag"]
-        FRAM["FRAM (NVE)<br/>forbruksprofiler og -nivå, vindkapasitet,<br/>linjekapasitet, vannkraft per område,<br/>tilsig for værårene 1991–2020"]
+        FRAM["FRAM (NVE)<br/>forbruksprofiler og -nivå, vindkapasitet,<br/>linjekapasitet, vannkraft per område,<br/>tilsig, vind og forbruk for værårene"]
         NVE["NVEs magasinstatistikk<br/>fylling per uke og område"]
         ENTSOE["ENTSO-E<br/>handelskapasitet (NTC) time for time,<br/>vannkraft per område, svensk magasinfylling"]
         EC["Energy-Charts / Nord Pool<br/>timepriser, produksjon, utveksling<br/>(bare internt, data/privat/)"]
@@ -123,13 +123,13 @@ flowchart LR
     FORV --> SDP2
     SDP2 --> TIME2["Timemodellen"]
     INN2 --> TIME2
-    VAER["Værår 1991–2020<br/>(tilsig fra FRAM)"] --> TIME2
+    VAER["Værår 1991–2019<br/>(tilsig, vind og forbruk fra FRAM)"] --> TIME2
     TIME2 --> RES2["Priser, produksjon,<br/>eksport, fylling"]
 ```
 
 Høyere forventet pris → mer vann spares → høyere pris nå. Forventningen alene flytter prisen i Norge med ±20–25 %.
-Hvert scenario kan kjøres over værårene 1991–2020 (tilsig fra FRAM, `--vaeraar`) for å vise spredningen mellom tørre
-og våte år.
+Hvert scenario kan kjøres over værårene 1991–2019 (`--vaeraar`): tilsig, vind og forbruk fra samme værår i FRAM, slik
+at spredningen mellom tørre, kalde og vindstille år og våte, milde og vindfulle år kommer med.
 
 ## 5. Valg og hvor de ligger i koden
 

@@ -1,6 +1,6 @@
 # Standardscenarioer: prisnivå på kontinentet og forventninger
 
-> Desember 2026. Kode: `kraftnorge/scenario.py`, `python verktoy/scenarioer.py [--forventning]`.
+> Desember 2026. Kode: `kraftnorge/scenario.py`, `python verktoy/scenarioer.py [--forventning] [--vaeraar]`.
 > Grunnlag: 2023 (forbruk, vind, tilsig, magasin), NO1–NO5 og SE1–SE4, FRAM-kapasitet, systemSDP med ett magasin.
 
 ## Hvorfor
@@ -56,37 +56,53 @@ Snittpris i Norge (EUR/MWh), prisnivå på kontinentet (rader) mot forventning (
 - Et normalt år med frykt for krise gir 66 mot 54: prisen stiger før noe har skjedd (som i 2022).
 - En krise som ventes å gå over gir 102 mot 155: vannet brukes mens prisene er høye.
 
-## Over værårene 1991–2020
+## Over værårene 1991–2019
 
-`python verktoy/scenarioer.py --vaeraar` kjører hvert scenario med tilsiget fra hvert av de 30 værårene i FRAM
-(`inndata.vaeraar`), med normal fylling ved årets start. Alt annet er som i grunnlaget. Vannverdiene regnes én gang per
-scenario; bare tilsigsklassen (tørt/normalt/vått) følger værået (`systemsdp.med_klasse`). Ca. 3 minutter per scenario.
+`python verktoy/scenarioer.py --vaeraar` kjører hvert scenario over de 29 værårene 1991–2019 i FRAM (`inndata.vaeraar`),
+med normal fylling ved årets start. Tilsig, vind og forbruk er fra samme værår, så været henger sammen:
+
+- **Tilsig:** FRAMs tilsig per område for værået.
+- **Vind:** FRAMs vindprofil på land for værået, delt på snittet for 1991–2019 og ganget med grunnlagets snitt. Den
+  installerte effekten er altså fra grunnlaget; bare været varierer.
+- **Forbruk:** grunnlagets timeforbruk, ganget med avviket i døgnforbruket for værået i forhold til et normalår
+  (FRAMs værårsprofiler), dempet til halvparten (`TEMPERATURFOLSOMHET = 0,5`). Rene FRAM-profiler ga for stor
+  sesongforskjell (topplast 33 GW i 2010). Med dempingen er årsforbruket 131–140 TWh og topplasten 22–26 GW.
+- Sol er fortsatt fra grunnlaget. Vind mangler for 2020 i FRAM, så det året er ikke med.
+
+Over 1991–2019 er det klar sammenheng: våte år er også vindfulle (korrelasjon 0,77 mellom årlig tilsig og vind) og milde
+(−0,57 mellom tilsig og forbruk). Vannverdiene regnes én gang per scenario; bare tilsigsklassen (tørt/normalt/vått)
+følger værået (`systemsdp.med_klasse`). Ca. 3–4 minutter per scenario med parallelle prosesser.
 
 Median over værårene (10–90 % i parentes):
 
 | | Krise | Normal | Lav |
 |---|---|---|---|
-| Snittpris Norge (EUR/MWh) | 148 (133–171) | 51 (45–63) | 20 (17–29) |
-| NO2 | 167 (143–187) | 59 (47–68) | 24 (18–30) |
-| NO4 | 138 (113–155) | 48 (39–56) | 19 (15–26) |
-| Vinter / sommer, Norge | 178 / 120 | 61 / 41 | 24 / 16 |
-| Vannkraft Norge (TWh) | 141 (128–147) | 149 (136–153) | 153 (141–157) |
-| Nettoeksport Norge (TWh) | 22 (10–28) | 31 (18–35) | 34 (22–38) |
-| Laveste fylling Norge (%) | 25 (19–28) | 22 (16–26) | 21 (15–25) |
-| Fylling 31. desember (%) | 65 (49–87) | 57 (39–80) | 52 (34–76) |
+| Snittpris Norge (EUR/MWh) | 149 (129–175) | 51 (44–64) | 20 (17–30) |
+| NO2 | 169 (142–189) | 60 (48–69) | 25 (19–31) |
+| NO4 | 141 (110–158) | 49 (38–57) | 20 (15–26) |
+| Vinter / sommer, Norge | 176 / 122 | 60 / 41 | 24 / 16 |
+| Vannkraft Norge (TWh) | 140 (131–144) | 147 (138–151) | 151 (142–156) |
+| Nettoeksport Norge (TWh) | 21 (9–27) | 29 (17–33) | 34 (22–37) |
+| Laveste fylling Norge (%) | 25 (16–29) | 23 (13–27) | 22 (11–26) |
+| Fylling 31. desember (%) | 65 (47–86) | 57 (38–81) | 52 (32–77) |
 
 - **Været gir omtrent ±15–25 % rundt medianen** (10–90 %): mindre enn forskjellen mellom forventningene (±20–25 %) og
   mye mindre enn forskjellen mellom prisnivåene. Det tørreste året (1996) er dyrest i alle tre scenarioene.
+- **Sammenhengende vær gjør ytterpunktene tydeligere, men flytter ikke medianen.** Med bare tilsig (1991–2020,
+  `--vaeraar --bare-tilsig`) var medianen 148 / 51 / 20. Standardavviket mellom årene øker med ca. 30 % (krise 17 → 21,
+  normal 7,6 → 9,8, lav 4,8 → 7,1 EUR/MWh). Kalde, tørre år blir dyrere (2010 +16 i krisen, 1996 +8 i normal), og våte,
+  vindfulle år blir billigere (2015 −11 i krisen). Rekkefølgen mellom årene er nesten den samme (korrelasjon 0,98–0,99).
 - **Spredningen vokser utover året.** Alle værår starter med normal fylling, så januar er nesten lik; fra mai skiller
   tilsiget årene, og spredningen er størst i november–desember.
-- **Forventningen styrer hvor mye vann som brukes:** i krisen produseres 8–12 TWh mindre vannkraft enn i normal og lav,
-  eksporten er lavere, og magasinene er fullere ved nyttår (65 mot 52–57 %). Laveste fylling er litt høyere i krisen.
+- **Forventningen styrer hvor mye vann som brukes:** i krisen produseres 7–11 TWh mindre vannkraft enn i normal og lav,
+  eksporten er lavere, og magasinene er fullere ved nyttår (65 mot 52–57 %).
 - Flomtap er nesten null; vannet brukes i alle scenarioene.
 
 ## Begrensninger
 
-- Bare tilsiget varierer mellom værårene. Vind, temperatur (forbruk) og sol er fra grunnlagsåret; et vått år er ofte
-  også mildt og vindfullt.
+- Sol varierer ikke mellom værårene. Den installerte vindkraften og forbruksnivået er fra grunnlaget.
+- Temperaturfølsomheten i forbruket (0,5) er et skjønn; FRAMs værårsprofiler alene gir urealistisk høy topplast.
+- Prisene på kontinentet følger ikke værået. I virkeligheten er et vindstille, kaldt år også dyrere i Tyskland.
 - Hvert værår simuleres for seg fra normal fylling; et tørt år etter et tørt år er ikke med.
 - Forskjellen mellom nord og sør er liten med FRAM-kapasitet (2–25 EUR/MWh mellom NO2 og NO4).
 - Prisprofilen er skalert likt for alle nabolandene og alle timer; i virkeligheten endres også formen (f.eks. flere timer
@@ -95,7 +111,8 @@ Median over værårene (10–90 % i parentes):
 
 ## Neste steg (forslag)
 
-1. ~~Flere værår~~ (gjort for tilsig). Neste: vind og forbruk per værår fra FRAM, slik at været henger sammen.
+1. ~~Flere værår~~ (gjort: tilsig, vind og forbruk). Mulig videre: la prisene på kontinentet følge været (vind i
+   Tyskland og Danmark samme værår), og kjør værår etter hverandre (tørt år etter tørt år).
 2. **Utbygging i Norge påvirker forventningen:** mye ny kraft bør trekke forventningen ned.
 3. **Grunnlag uten Energy-Charts:** forbruk og produksjon fra ENTSO-E, slik at resultatene kan publiseres.
 4. **Formen på prisprofilen** per scenario (mer variasjon og flere lave timer i «lav»).

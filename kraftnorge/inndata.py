@@ -341,16 +341,76 @@ def tilsig_vaeraar(aar):
     return dag[~((dag.index.month == 2) & (dag.index.day == 29))]  # 365 dager
 
 
-def vaeraar(d, aar, startfylling="normal"):
-    """Kopi av inndata med tilsiget fra et værår (FRAM 1991–2020) i stedet for det historiske året.
-    Alt annet (forbruk, vind, priser, kapasitet) beholdes. startfylling: «normal» (normalfyllingen ved
-    årets start, nøytralt for scenarioer) eller «aaret» (startfyllingen i grunnlaget)."""
+_PROFILER = {}
+
+
+def _fram_profiler(fil, navn):
+    """Timeserier fra en FRAM-profilfil (h5), lest én gang per prosess."""
+    if fil not in _PROFILER:
+        with h5py.File(FRAM / fil) as h:
+            idx = pd.to_datetime([x.decode() for x in h["common_index"][:]])
+            _PROFILER[fil] = pd.DataFrame({k: h["vectors"][k][:] for k in h["vectors"]}, index=idx)
+    return _PROFILER[fil][navn]
+
+
+NORMALPERIODE = (1991, 2019)
+# Hvor mye av FRAMs temperaturavvik i forbruket som brukes. FRAMs værårsprofiler gir 2010 (kaldt) 8 % mer forbruk
+# enn normalt og en topp på 30 GW for Norge; i virkeligheten var 2010 ca. 4 % over normalt og rekorden er ca. 26 GW.
+TEMPERATURFOLSOMHET = 0.5
+
+
+def _paa_tidsakse(p, aar, tid):
+    """Værårets timeserie lagt på tidsaksen «tid» (n × serier), med start på samme ukedag som «tid»."""
+    aaret = p.loc[str(aar)]
+    if len(aaret) == 0:
+        raise ValueError(f"profilen har ikke værår {aar}")
+    start = int(np.argmax((aaret.index.dayofweek == tid[0].dayofweek) & (aaret.index.hour == 0)))
+    return aaret.values[(start + np.arange(len(tid))) % len(aaret)]
+
+
+def _vaerprofil(fil, navn, aar, tid):
+    """Profilen for et værår på tidsaksen «tid», delt på snittet over normalperioden (snitt 1)."""
+    p = _fram_profiler(fil, navn)
+    snitt = p.loc[str(NORMALPERIODE[0]):str(NORMALPERIODE[1])].mean().values
+    return pd.DataFrame(_paa_tidsakse(p, aar, tid) / snitt, index=tid, columns=navn)
+
+
+def _vaeravvik(fil, navn, aar, tid):
+    """Værårets døgnsnitt delt på det normale døgnsnittet samme dag (snitt over normalperioden).
+    Gir hvor mye kaldere/varmere (mer/mindre forbruk) hver dag er enn normalt, uten å endre formen."""
+    p = _fram_profiler(fil, navn)
+    dag = np.arange(len(tid)) // 24
+    def dogn(x):
+        return pd.DataFrame(x).groupby(dag).transform("mean").values
+    normal = np.mean([dogn(_paa_tidsakse(p, a, tid)) for a in range(NORMALPERIODE[0], NORMALPERIODE[1] + 1)], axis=0)
+    return pd.DataFrame(dogn(_paa_tidsakse(p, aar, tid)) / normal, index=tid, columns=navn)
+
+
+def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True):
+    """Kopi av inndata med været fra et værår i FRAM i stedet for det historiske året:
+      - tilsig (1991–2020): FRAMs tilsig, skalert til dagens system
+      - vind (1951–2019, vind=True): grunnlagets vindproduksjon i snitt × værårets profil (snitt 1 over 1991–2019)
+      - forbruk (1960–2020, forbruk=True): grunnlagets forbruk time for time × værårets avvik fra et normalt
+        døgn (temperatur), dempet med TEMPERATURFOLSOMHET. FRAMs værårsprofiler har større sesongsving enn
+        dagens forbruk (toppen i 2010 ville blitt 33 GW for Norge), så bare avviket brukes.
+    Nivåene (energi per år i et normalår) er altså grunnlagets; værået gir variasjonen. Priser og kapasitet
+    beholdes. startfylling: «normal» (normalfyllingen ved årets start, nøytralt for scenarioer) eller «aaret»."""
     from copy import copy
     dag = tilsig_vaeraar(aar)
     i = np.minimum(d.tid.dayofyear.values, 365) - 1  # dagnummer i værårets 365 dager
     ny = copy(d)
-    ny.tilsig_reg = pd.DataFrame({o: dag[f"{o}_regulerbart"].values[i] * 1000 / 24 for o in d.omraader}, index=d.tid)
-    ny.tilsig_ureg = pd.DataFrame({o: dag[f"{o}_uregulert"].values[i] * 1000 / 24 for o in d.omraader}, index=d.tid)
+    O = list(d.omraader)
+    ny.tilsig_reg = pd.DataFrame({o: dag[f"{o}_regulerbart"].values[i] * 1000 / 24 for o in O}, index=d.tid)
+    ny.tilsig_ureg = pd.DataFrame({o: dag[f"{o}_uregulert"].values[i] * 1000 / 24 for o in O}, index=d.tid)
+    if vind:
+        prof = _vaerprofil("db10_wind/Wind.Generators.profiles.h5", [f"{o}_wind_onshore_stock_profile" for o in O],
+                           aar, d.tid)
+        ny.vind = pd.DataFrame(prof.values * d.vind[O].mean().values, index=d.tid, columns=O)
+    if forbruk:
+        avvik = _vaeravvik("db50_demand/Demand.Consumers.profiles.weatheryears.h5",
+                           [f"{o}_consumption_profile" for o in O], aar, d.tid)
+        faktor = 1.0 + TEMPERATURFOLSOMHET * (avvik.values - 1.0)
+        ny.forbruk = pd.DataFrame(d.forbruk[O].values * faktor, index=d.tid, columns=O)
     if startfylling == "normal":
         ny.fylling0 = d.normal[d.omraader].iloc[0].copy()
     elif startfylling != "aaret":
