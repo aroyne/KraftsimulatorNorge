@@ -395,6 +395,19 @@ forbruk og kontinentpriser fra samme værår). Snittpris i Norge (EUR/MWh):
   vind har samme timeprofil som områdets vind i dag. Nye kabler kan bare legges på forbindelser som finnes.
   Ventet nett mellom områdene påvirker ikke vannverdiene (ett samlet magasin i systemSDP).
 - Ventet utbygging endrer ikke prisene på kontinentet; mye ny eksport fra Norge senker dem bare gjennom β.
+- **β (hvor mye nabolandenes pris faller per MW eksport, 0,02) betyr lite.** Ett år, NTC, snittpris Norge:
+
+  | | β = 0,01 | 0,02 | 0,04 |
+  |---|---|---|---|
+  | Krise | 160 | 164 | 172 |
+  | Normal | 54 | 55 | 58 |
+  | Lav | 21 | 22 | 23 |
+  | Normal, +20 TWh vind på plass | 27 | 26 | 22 |
+  | Normal, +40 TWh vind på plass | 6 | 4 | 2 |
+
+  Halvert eller doblet β flytter prisen med under 5 % i scenarioene. Med mye ny vind er det kapasiteten ut av landet som
+  holder prisen nede, ikke β: kablene er fulle i timene med overskudd, og større β gjør bare eksporten mindre verdt.
+  Forskjellen mellom nord og sør blir litt mindre med større β (normal: 18 / 15 / 12).
 - Grunnlaget er ENTSO-E (forbruk, produksjon, utveksling, priser), NVE (FRAM) og SSB. Scenarioresultatene ligger i
   `data/resultater/` og kan deles med kildehenvisning. Valideringen sammenligner med nordiske priser som opprinnelig
   kommer fra Nord Pool, og ligger fortsatt i `data/privat/`.
