@@ -1,5 +1,5 @@
 """
-Kjører sonemodellen for 2023 og sammenligner med det som faktisk skjedde.
+Kjører sonemodellen for et historisk år (standard 2023) og sammenligner med det som faktisk skjedde.
 
 Resultater og figurer legges i data/privat/ fordi de bygger på priser som bare er lisensiert for
 intern bruk (Energy-Charts / Nord Pool). Skal ikke publiseres.
@@ -13,6 +13,8 @@ Kjør:  python verktoy/valider_2023.py              # vannverdier fra regelen me
        python verktoy/valider_2023.py --egen       # regelen med områdets egen pris som forventning (før: standard)
        python verktoy/valider_2023.py --ettbud     # én vannverdi per område (uten budkurve, før: standard)
        python verktoy/valider_2023.py --betinget   # regelen trekker mot forventet fylling gitt startfyllingen
+       python verktoy/valider_2023.py --usentrert  # budkurven uten sentrering med systemSDP (før 4. des. 2026)
+       python verktoy/valider_2023.py 2022 ...     # et annet år (→ validering_2022.../)
 Valgene kan kombineres; mappenavnet får et ledd per valg.
 """
 
@@ -29,6 +31,7 @@ from kraftnorge import DATA, OMRAADER, inndata  # noqa: E402
 from kraftnorge import sonemodell as sm  # noqa: E402
 from kraftnorge import systemsdp  # noqa: E402
 
+AAR = int(next((a for a in sys.argv[1:] if a.isdigit()), 2023))
 SDP = "--sdp" in sys.argv
 SVERIGE = "--sverige" in sys.argv
 NTC = "--ntc" in sys.argv
@@ -37,9 +40,12 @@ SYSTEM2 = "--system2" in sys.argv
 EGEN = "--egen" in sys.argv
 ETTBUD = "--ettbud" in sys.argv
 BETINGET = "--betinget" in sys.argv
+USENTRERT = "--usentrert" in sys.argv
 BUD = {"budtrinn": 1} if ETTBUD else {}
-UT = DATA / "privat" / ("validering_2023" + ("_sverige" if SVERIGE else "") + ("_sdp" if SDP else "")
-                        + ("_system" if SYSTEM else "") + ("_system2" if SYSTEM2 else "") + ("_ntc" if NTC else "") + ("_egen" if EGEN else "") + ("_ettbud" if ETTBUD else "") + ("_betinget" if BETINGET else ""))
+if USENTRERT:
+    BUD["budsentrering"] = 1.0
+UT = DATA / "privat" / (f"validering_{AAR}" + ("_sverige" if SVERIGE else "") + ("_sdp" if SDP else "")
+                        + ("_system" if SYSTEM else "") + ("_system2" if SYSTEM2 else "") + ("_ntc" if NTC else "") + ("_egen" if EGEN else "") + ("_ettbud" if ETTBUD else "") + ("_betinget" if BETINGET else "") + ("_usentrert" if USENTRERT else ""))
 LAND = {"SE1": "Sverige", "SE2": "Sverige", "SE3": "Sverige", "SE4": "Sverige", "FI": "Finland", "DK1": "Danmark",
         "DK2": "Danmark", "DE-LU": "Tyskland", "NL": "Nederland", "GB": "Storbritannia", "PL": "Polen",
         "LT": "Litauen", "NO1": "Norge", "NO2": "Norge", "NO3": "Norge", "NO4": "Norge", "NO5": "Norge"}
@@ -71,7 +77,7 @@ BLAA, ORANSJE, GRAA = "#2a6f97", "#e07a5f", "0.7"
 
 def main():
     UT.mkdir(parents=True, exist_ok=True)
-    d = inndata.lag(2023, med_sverige=SVERIGE, kapasitet="ntc" if NTC else "fram",
+    d = inndata.lag(AAR, med_sverige=SVERIGE, kapasitet="ntc" if NTC else "fram",
                     maalfylling="betinget" if BETINGET else "median")
     O = d.omraader
     t0 = time.time()
@@ -85,7 +91,7 @@ def main():
     print(f"Kjøretid: {time.time() - t0:.0f} s (inkl. iterasjoner)")
 
     fp = d.info["faktiske_priser"]
-    nve = d.info["nve_fylling"].loc["2023-01-08":]
+    nve = d.info["nve_fylling"].loc[f"{AAR}-01-08":]
     nve.index = nve.index.tz_localize("Etc/GMT-1") + pd.Timedelta(hours=23)
 
     # --- Nøkkeltall --------------------------------------------------------
@@ -147,7 +153,7 @@ def main():
                      f"Korrelasjon (uke) {tab.at[o, 'Korrelasjon uke']:.2f}", fontsize=9, loc="left")
         ax.spines[["top", "right"]].set_visible(False)
     akser[0].legend(frameon=False, ncol=2)
-    fig.suptitle("Ukessnitt av timepris 2023 (internt: bygger på Nord Pool-priser)", fontsize=10)
+    fig.suptitle(f"Ukessnitt av timepris {AAR} (internt: bygger på Nord Pool-priser)", fontsize=10)
     fig.tight_layout()
     fig.savefig(UT / "priser_uke.png", dpi=120)
 
@@ -185,7 +191,7 @@ def main():
     ax[1].set_xticks(x, u.index, rotation=30)
     ax[1].axhline(0, color="k", lw=0.6)
     ax[1].set_ylabel("Nettoeksport fra Norge (TWh)")
-    ax[1].set_title("Utveksling per land 2023")
+    ax[1].set_title(f"Utveksling per land {AAR}")
     ax[1].legend(frameon=False)
     for a in ax:
         a.spines[["top", "right"]].set_visible(False)

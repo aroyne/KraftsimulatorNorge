@@ -243,6 +243,13 @@ området (fylling relativt til systemet) og prisen:
 | **Tak 5** | **69,4** / 12,4 | **52,6** / 8,5 | 25,8 / 10,1 | 18,0 / 8,8 |
 | Tak 10 | 65,5 / 11,2 | 52,2 / 8,3 | 25,8 / 10,1 | 18,0 / 8,8 |
 | Tak 5, σ 0,07 | 64,3 / 11,0 | 50,9 / 8,0 | 25,3 / 10,0 | 17,5 / 8,6 |
+| **Tak 5, sentrert budkurve** (standard fra 4. des. 2026) | **60,3** / 10,7 | **48,6** / 7,5 | **21,1** / 7,4 | 18,3 / **6,6** |
+
+**Sentrert budkurve** (`sonemodell.BUDSENTRERING_SYSTEM = 1,27`, se [scenarioer.md](scenarioer.md)): med vannverdier
+fra systemSDP-en brukte budkurven mer vann enn SDP-ens politikk. Etter sentreringen er alle fire variantene like gode
+eller bedre, og fyllingen treffer bedre i alle. 2022 med Sverige og NTC: NO1/NO2/NO5 164/186/144 mot faktisk 193/211/192
+(før 150/169/127), NO3/NO4 47/33 mot 42/24, SE3/SE4 129/138 mot 129/152. Kjør:
+`python verktoy/valider_2023.py 2022 --system --ntc --sverige` (`--usentrert` gir den gamle).
 
 Taket binder aldri i 2023. Med tak 5 (Sverige, NTC): NO1/NO2/NO5 150/169/127 mot faktisk 193/211/192, NO3/NO4 36/25 mot
 42/24, SE1/SE2 53/54 mot 59/62, SE3/SE4 119/130 mot 129/152. σ 0,07 hjelper litt, men er ikke tatt i bruk (ett parameter

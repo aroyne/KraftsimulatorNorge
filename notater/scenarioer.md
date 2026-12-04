@@ -207,8 +207,9 @@ normalscenarioet og magasiner nær tomme.
 
 **Rettingen:** med vannverdier fra SDP-en flyttes hele budkurven opp med `BUDSENTRERING_SYSTEM = 1,27`
 (`sonemodell.simuler(budsentrering=...)`). ×1,2 ga 61,9 % og ×1,3 64,0 %, mot politikkens 63,4 %. Regelen er ikke
-endret. Valideringen av 2023 med systemSDP og NTC ble bedre: snitt avvik i månedspris / fylling 25,8 / 10,1 → 21,1 /
-7,4 (Norge) og 18,0 / 8,8 → 18,3 / 6,6 (med Sverige).
+endret. Valideringen med systemSDP og NTC ble bedre (snitt avvik i månedspris / fylling): 2023 25,8 / 10,1 → 21,1 / 7,4
+(Norge) og 18,0 / 8,8 → 18,3 / 6,6 (med Sverige); 2022 69,4 / 12,4 → 60,3 / 10,7 (Norge) og 52,6 / 8,5 → 48,6 / 7,5
+(med Sverige). Se [systemsdp.md](systemsdp.md).
 
 **Forventningen gjelder bare det første året** (standard i `kjor_rekke`, `forventning="første"`). Scenarioets
 forventning til årene etter (×1,6 / ×1 / ×0,6) brukes i vannverdiene det første året. Deretter ventes neste år å
