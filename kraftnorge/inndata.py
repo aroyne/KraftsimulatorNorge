@@ -8,8 +8,8 @@ Kilder:
   - NVEs magasinstatistikk: startfylling og normalfylling
   - ENTSO-E Transparency Platform (data/entsoe/<år>/, standard; kan gjenbrukes med kildehenvisning): timepriser,
     forbruk og produksjon per type per prisområde, og fysisk flyt per forbindelse (verktoy/hent_entsoe.py).
-    Alternativt Energy-Charts (data/privat/, bare internt; lag(kilde="energy-charts")). For 2023 gir de to
-    kildene det samme grunnlaget (Energy-Charts bygger på ENTSO-E for Norden).
+    Alternativt Energy-Charts (data/privat/, bare internt; lag(kilde="energy-charts")). For 2022 og 2023 gir de
+    to kildene det samme grunnlaget (Energy-Charts bygger på ENTSO-E for Norden).
 
 Tilsiget i 2023 finnes ikke i FRAM (som går til 2020). Det regnes ut som en energibalanse per uke
 for hele landet, slik NVE gjør for nyttbart tilsig:

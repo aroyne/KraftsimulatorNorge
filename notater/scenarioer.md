@@ -97,10 +97,6 @@ lav får en dypere soldal. Normal er uendret (profilår = grunnlagsår).
 
 ## Over værårene 1991–2019
 
-> Tallene for værårene (også værårene etter hverandre og utbyggingen over værårene) er regnet med FRAM-kapasitet og
-> 2023-profilen for alle scenarioene. De kjøres på nytt med NTC og egen prisprofil når forbruk og produksjon for
-> nabolandene i 2022 og 2024 er hentet.
-
 `python verktoy/scenarioer.py --vaeraar` kjører hvert scenario over de 29 værårene 1991–2019 i FRAM (`inndata.vaeraar`),
 med normal fylling ved årets start. Tilsig, vind og forbruk er fra samme værår, så været henger sammen:
 
@@ -145,12 +141,16 @@ Referanseårets eget vær byttes altså ut med værårets; timeformen beholdes.
   1. FRAMs vind- og solprofiler svinger mer fra døgn til døgn enn den samlede produksjonen i landene (ENTSO-E
      2019–2023). Avviket fra månedssnittet skaleres ned (`kontinent.svingning()`; vind i Tyskland ×0,88, Finland ×0,82).
   2. ε dempes per land slik at døgnsvingningen i prisen (standardavvik i døgnprisen delt på månedssnittet) i snitt
-     over værårene er som i referanseåret (`kontinent.demping()`, lagret i `data/entsoe/2023/kontinent_demping.csv`):
+     over værårene er som i referanseåret (`kontinent.demping()`, lagret i `data/entsoe/<år>/kontinent_demping.csv`).
+     Referanseåret er scenarioets profilår (krise 2022, normal 2023, lav 2024):
 
-     | | DE-LU | DK1 | DK2 | NL | PL | FI | LT |
+     | Demping av ε | DE-LU | DK1 | DK2 | NL | PL | FI | LT |
      |---|---|---|---|---|---|---|---|
-     | Demping av ε | 0,69 | 0,72 | 0,63 | 0,80 | 1,00 | 0,97 | 0,79 |
-     | Døgnsvingning 2023 | 0,36 | 0,42 | 0,47 | 0,33 | 0,25 | 0,79 | 0,38 |
+     | 2022 (krise) | 0,88 | 0,71 | 0,65 | 0,77 | 1,00 | 0,85 | 0,87 |
+     | 2023 (normal) | 0,69 | 0,72 | 0,63 | 0,80 | 1,00 | 0,97 | 0,79 |
+     | 2024 (lav) | 0,90 | 0,95 | 0,87 | 0,75 | 1,00 | 1,00 | 0,84 |
+
+     Døgnsvingningen i 2023: DE-LU 0,36, DK1 0,42, DK2 0,47, NL 0,33, PL 0,25, FI 0,79, LT 0,38.
 
   Dette betyr mye: vannverdiene i SDP-en er følsomme for hvor mye kontinentprisen svinger fra døgn til døgn. Med
   2023-priser uten døgnsvingning blir vannverdien i krisen (halv fylling) 211, med 2023-prisene 197, med
@@ -161,7 +161,7 @@ Referanseårets eget vær byttes altså ut med værårets; timeformen beholdes.
   billigere med tilfeldig vær.
 - **Sesongform:** snittet over værårene gir også en annen sesongform enn 2023 (november–desember 2023 var vindfulle, så
   normalvær gir dyrere desember i Tyskland og billigere sommer). Det påvirker ikke vannverdiene merkbart.
-- **Resultat for kontinentet** (kalibrert): prisnivået varierer 191–215 EUR/MWh i krisen og 76–86 i normalscenarioet
+- **Resultat for kontinentet** (kalibrert, 2023-profilen for alle): prisnivået varierer 191–215 EUR/MWh i krisen og 76–86 i normalscenarioet
   (standardavvik 2,8 %). Det kalde 2010 er dyrest (+7 %), det våte og vindfulle 2000 billigst (−5 %). Prisnivået har
   korrelasjon −0,74 med tilsiget i Norge: tørre år er også dyre på kontinentet.
 
@@ -172,20 +172,28 @@ kontinentpris per værår også i vannverdiene (standard):
 
 | | Krise | Normal | Lav |
 |---|---|---|---|
-| Snittpris Norge (EUR/MWh) | 169 (145–197) | 61 (53–74) | 25 (21–35) |
-| NO2 | 185 (160–205) | 68 (58–78) | 29 (23–37) |
-| NO4 | 164 (132–183) | 59 (47–68) | 24 (19–31) |
-| Vinter / sommer, Norge | 200 / 137 | 72 / 49 | 30 / 20 |
-| Vannkraft Norge (TWh) | 133 (122–137) | 142 (132–146) | 148 (139–152) |
-| Nettoeksport Norge (TWh) | 14 (2–20) | 24 (12–28) | 31 (19–34) |
-| Laveste fylling Norge (%) | 29 (19–32) | 25 (15–29) | 23 (12–28) |
-| Fylling 31. desember (%) | 74 (56–89) | 63 (44–85) | 55 (36–80) |
+| Snittpris Norge (EUR/MWh) | 156 (133–184) | 56 (45–69) | 22 (16–34) |
+| NO2 | 180 (147–203) | 66 (49–80) | 26 (18–36) |
+| NO4 | 134 (103–156) | 43 (32–54) | 16 (11–22) |
+| Vinter / sommer, Norge | 184 / 130 | 66 / 45 | 26 / 17 |
+| Vannkraft Norge (TWh) | 133 (122–137) | 140 (130–144) | 144 (135–149) |
+| Nettoeksport Norge (TWh) | 14 (2–21) | 22 (9–26) | 26 (14–30) |
+| Laveste fylling Norge (%) | 29 (19–33) | 26 (15–30) | 24 (13–29) |
+| Fylling 31. desember (%) | 74 (56–89) | 66 (47–85) | 60 (41–83) |
+| Dyreste værår | 1996: 224 | 1996: 100 | 2010: 89 |
 
-Med sentrert budkurve (se «Værårene etter hverandre» under). Før sentreringen var medianen 148 / 52 / 21; tabellene
+Med sentrert budkurve (se «Værårene etter hverandre» under), egen prisprofil per scenario og NTC time for time. Med
+FRAM-kapasitet og 2023-profilen for alle var medianen 169 / 61 / 25, og før sentreringen 148 / 52 / 21; tabellene
 lenger ned som er regnet før sentreringen, er merket.
 
-- **Været gir omtrent ±15–25 % rundt medianen** (10–90 %): mindre enn forskjellen mellom forventningene (±20–25 %) og
-  mye mindre enn forskjellen mellom prisnivåene. Det tørreste året (1996) er dyrest i alle tre scenarioene.
+- **Været gir omtrent ±20–25 % rundt medianen** (10–90 %) i krise og normal: like mye som forskjellen mellom
+  forventningene og mye mindre enn forskjellen mellom prisnivåene.
+- **De to tørreste årene skiller seg ut** (1996 og 2010, laveste fylling 10–15 %): i normalscenarioet 94–100 mot
+  medianen 56, og i lav 86–89, over det dobbelte av kontinentprisen (40). Med NTC kan Norge importere mindre enn med
+  FRAM-kapasitet, så når magasinene er nesten tomme, settes prisen av vannverdien og ikke av kontinentet. Med
+  FRAM-kapasitet ga 1996 90 i normal og 56 i lav. NTC er 2023-kalenderen, og den kan ha vært lavere enn vanlig.
+- Nord blir mye billigere enn sør over værårene (NO2 − NO4 23 i normal), og våte år gir noe flomtap i nord (snitt
+  1–1,6 TWh, mest i våte år).
 - **Sammenhengende vær gjør ytterpunktene tydeligere, men flytter ikke medianen** (regnet før sentreringen). Med bare tilsig (1991–2020,
   `--vaeraar --bare-tilsig`) var medianen 148 / 51 / 20. Standardavviket mellom årene øker med ca. 30 % (krise 17 → 21,
   normal 7,6 → 9,8, lav 4,8 → 7,1 EUR/MWh). Kalde, tørre år blir dyrere (2010 +16 i krisen, 1996 +8 i normal), og våte,
@@ -263,21 +271,26 @@ Med sentrert budkurve og forventningen bare det første året:
 
 | Snittpris Norge (EUR/MWh) | Median (10–90 %) | Standardavvik | Maks | Fylling 1. jan, snitt (min–maks, %) |
 |---|---|---|---|---|
-| Krise, uavhengige | 169 (145–197) | 24 | 228 | 68 |
-| Krise, etter hverandre | 149 (127–198) | 27 | 209 | 63 (32–88) |
-| Normal, uavhengige | 61 (53–74) | 10 | 90 | 68 |
-| Normal, etter hverandre | 65 (55–88) | 13 | 98 | 62 (31–89) |
-| Lav, uavhengige | 25 (21–35) | 7 | 51 | 68 |
-| Lav, etter hverandre | 35 (29–51) | 9 | 60 | 61 (30–89) |
+| Krise, uavhengige | 156 (133–184) | 24 | 224 | 68 |
+| Krise, etter hverandre | 132 (111–206) | 40 | 257 | 66 (36–90) |
+| Normal, uavhengige | 56 (45–69) | 14 | 100 | 68 |
+| Normal, etter hverandre | 56 (44–96) | 27 | 143 | 66 (37–92) |
+| Lav, uavhengige | 22 (16–34) | 18 | 89 | 68 |
+| Lav, etter hverandre | 28 (21–68) | 25 | 113 | 65 (36–92) |
 
-- **Alle tre er nå i balanse:** fyllingen 1. januar ligger i snitt på 61–63 % (normalfylling 68 %), og den varierer
-  med været (30–89 %).
-- **Etter det første året er krise og lav som prisnivået med normal forventning:** krisen gir 149 og lav 35, som i
-  rutenettet over (148 og 33 med 2023-profilen for alle). Det første året (1991) gir 193 / 72 / 33. Forventningen gir altså et utslag det året den
-  kommer; holder den ikke stikk, forsvinner virkningen.
-- **Året etter et tørt år blir dyrere** enn hvis det sto alene (normal: 1997, 2003–04 og 2011 er 20–25 EUR/MWh dyrere,
-  78–98), fordi det starter med 31–47 % fylling. 2003 er det dyreste året i alle tre scenarioene når årene kommer etter
-  hverandre (etter det tørre 2002), mens 1996 er dyrest når hvert år står alene.
+Med NTC og egen prisprofil per scenario. Med FRAM-kapasitet og 2023-profilen for alle var medianen etter hverandre
+149 / 65 / 35, med standardavvik 27 / 13 / 9.
+
+- **Alle tre er i balanse:** fyllingen 1. januar ligger i snitt på 65–66 % (normalfylling 68 %), og den varierer
+  med været (36–92 %).
+- **Etter det første året er krise og lav som prisnivået med normal forventning:** krisen gir 132 og lav 28, som i
+  rutenettet over (136 og 28). Det første året (1991) gir 183 / 69 / 29. Forventningen gir altså et utslag det året
+  den kommer; holder den ikke stikk, forsvinner virkningen.
+- **Tørre år på rad blir svært dyre med NTC.** Året etter et tørt år starter med 36–42 % fylling og blir mye dyrere
+  enn hvis det sto alene: normal 1997 132 (alene 55), 2004 121 (63), 2010 143 (94). I lav blir de samme årene
+  94–113, nær tre ganger kontinentprisen. Spredningen mellom årene blir omtrent dobbelt så stor som med uavhengige år.
+  Med FRAM-kapasitet var tørre år på rad 78–98 i normal; den mindre importkapasiteten med NTC gjør tomme magasiner
+  mye dyrere.
 
 ## Utbygging i Norge trekker forventningen ned
 
@@ -348,20 +361,22 @@ forbruk og kontinentpriser fra samme værår). Snittpris i Norge (EUR/MWh):
 
 | | Median (10–90 %) | Standardavvik | 1996 (tørt) | 2015 (vått) | Laveste fylling (%) |
 |---|---|---|---|---|---|
-| Ingen utbygging | 61 (53–74) | 10,0 | 90 | 50 | 25 |
-| +20 TWh vind, ventet | 50 (41–67) | 12,4 | **90** | 39 | 22 |
-| +20 TWh vind, på plass | 38 (29–53) | 11,0 | 71 | 27 | 26 |
-| +20 TWh forbruk, ventet | 70 (61–81) | 9,3 | 95 | 58 | 28 |
-| +20 TWh forbruk, på plass | 80 (73–92) | 9,3 | 108 | 70 | 26 |
+| Ingen utbygging | 56 (45–69) | 13,8 | 100 | 43 | 26 |
+| +20 TWh vind, ventet | 42 (31–63) | 23,4 | **123** | 28 | 23 |
+| +20 TWh vind, på plass | 29 (19–44) | 15,7 | 80 | 17 | 28 |
+| +20 TWh forbruk, ventet | 67 (55–78) | 10,6 | 96 | 53 | 29 |
+| +20 TWh forbruk, på plass | 82 (71–97) | 12,4 | 117 | 72 | 26 |
 
-(Med sentrert budkurve. Før sentreringen ble det tørre 1996 dyrere med ventet vind enn uten, 93 mot 89.)
+NTC og egen prisprofil per scenario. Med FRAM-kapasitet var tallene 61 / 50 / 38 / 70 / 80 (median) og 90 / 90 / 71 /
+95 / 108 (1996).
 
-- **Ventet vind gjør systemet mer sårbart for et tørt år.** Medianprisen faller (61 → 50), men spredningen øker
-  (standardavvik 10,0 → 12,4), og i det tørre 1996 blir prisen like høy som uten utbygging (90), mens alle andre år blir
-  billigere. Produsentene bruker vannet tidligere fordi de venter billig kraft senere, magasinene blir lavere (laveste
-  fylling 22 mot 25 %), og når tilsiget svikter før vinden er på plass, er det mindre vann igjen.
-- **Ventet forbruk virker motsatt:** vann spares og spredningen blir mindre (9,3); det tørre året blir bare litt dyrere
-  enn uten (95 mot 90), selv om snittprisen er 9 høyere.
+- **Ventet vind gjør systemet mer sårbart for et tørt år.** Medianprisen faller (56 → 42), men spredningen øker kraftig
+  (standardavvik 13,8 → 23,4), og det tørre 1996 blir **dyrere** enn uten utbygging (123 mot 100), mens nesten alle
+  andre år blir billigere. Produsentene bruker vannet tidligere fordi de venter billig kraft senere, magasinene blir
+  lavere (laveste fylling 23 mot 26 %), og når tilsiget svikter før vinden er på plass, er det mindre vann igjen. Med
+  NTC kan det ikke dekkes med import. (Med FRAM-kapasitet ble 1996 like dyrt som uten utbygging, 90.)
+- **Ventet forbruk virker motsatt:** vann spares og spredningen blir mindre (10,6); det tørre året blir ikke dyrere
+  enn uten (96 mot 100), selv om snittprisen er 11 høyere.
 - **På plass** flytter hele fordelingen med omtrent samme spredning.
 
 ## Begrensninger
@@ -418,5 +433,6 @@ forbruk og kontinentpriser fra samme værår). Snittpris i Norge (EUR/MWh):
    hverandre).
 2. ~~Utbygging i Norge påvirker forventningen~~ (gjort). Mulig videre: gradvis innfasing og sannsynlighet for at
    utbyggingen blir noe av, nye forbindelser (ikke bare mer kapasitet på dem som finnes), og sol.
-3. ~~Grunnlag uten Energy-Charts~~ (gjort for 2023; 2022 venter på flytdata fra ENTSO-E).
+3. ~~Grunnlag uten Energy-Charts~~ (gjort: ENTSO-E gir samme grunnlag som Energy-Charts for 2022 og 2023, og
+   valideringen for begge årene er uendret).
 4. ~~Formen på prisprofilen per scenario~~ (gjort: profilår 2022/2023/2024).
