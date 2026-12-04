@@ -209,6 +209,40 @@ Snitt avvik i månedspris (EUR/MWh), med budkurve og regionens pris (ny standard
   mot faktisk 109–257. Produsentene i 2022 godtok å ligge langt under normalen hele året; regelen trekker mot normalen.
 - Med bare Norge og NTC blir nord for billig i 2022 (NO3/NO4 16/12 mot 42/24).
 
+### Normalkurven i regelen: forventet fylling gitt startfyllingen
+
+Regelen trekker hvert område mot historisk median fylling for uka, uansett hvor det startet. I NVEs historikk (1995–2025)
+varer avvikene lenge. Tilpasset avvik(uke) ≈ avvik(uke 1) · exp(−(uke − 1)/τ) (`vannkraft.varighet_avvik`):
+
+| | NO1 | NO2 | NO3 | NO4 | NO5 | SE1 | SE2 | SE3 | SE4 |
+|---|---|---|---|---|---|---|---|---|---|
+| τ (uker) | 13 | 31 | 19 | 46 | 14 | 20 | 8 | 16 | 7 |
+
+NO2 var 23 prosentpoeng under normalen i uke 1 i 2022, og fortsatt 25 under i uke 30. Ny mulighet:
+`inndata.lag(..., maalfylling="betinget")` (`--betinget`) lar regelen trekke mot normal + avviket ved start × exp(−t/τ).
+
+Snitt avvik i månedspris / snitt avvik i fylling mot NVE (NO1–NO5, prosentpoeng):
+
+| | 2022 Norge FRAM | 2022 Norge NTC | 2022 Sverige FRAM | 2022 Sverige NTC | 2023 Norge FRAM | 2023 Norge NTC | 2023 Sverige FRAM | 2023 Sverige NTC |
+|---|---|---|---|---|---|---|---|---|
+| Regel, median (standard) | 58,7 / 6,4 | 68,0 / 7,0 | 113,0 / 7,0 | 93,5 / 6,3 | **15,8** / 3,7 | **12,7** / 3,6 | 24,7 / 3,9 | 20,5 / 3,7 |
+| Regel, betinget | 57,8 / **3,8** | 64,6 / **4,6** | 115,2 / **4,4** | 97,6 / **4,6** | 16,7 / 4,2 | 13,4 / 4,1 | 24,5 / 4,2 | 19,6 / 4,0 |
+| Regel, alfa 0,5 (halvparten nabolandenes pris) | **52,5** / 8,9 | **56,5** / 10,1 | 104,2 / 7,4 | 84,5 / 7,4 | 16,4 / 4,1 | 14,7 / 4,5 | 26,6 / 4,0 | 23,6 / 4,1 |
+| SystemSDP, ett magasin | 63,6 / 12,3 | 81,6 / 14,0 | **65,0** / 13,2 | **56,2** / 9,8 | 23,3 / 11,8 | 25,8 / 10,1 | **21,3** / 11,2 | **18,0** / 8,8 |
+
+- **Betinget normal treffer fyllingen i 2022 mye bedre** (6,3–7,0 → 3,8–4,6 prosentpoeng). NO2 ligger på NVEs fylling
+  gjennom hele året, og produksjonen i januar og november–desember er riktig (6,3 mot 6,2 GW i januar).
+- **Men prisen blir nesten ikke bedre**, og for 2023 litt verre. Normalkurven var ikke hovedfeilen i 2022.
+- **Hovedfeilen i 2022 er prisnivået i sør.** Med riktig produksjon blir NO2 i desember 69 mot faktisk 257 (Tyskland 252).
+  Vannverdien er regionens egen simulerte pris, og den er lav: sør verdsetter vannet lavt, kablene går fulle, sør får sin
+  egen lave pris, og forventningen blir lav igjen. Det er en likevekt som henger sammen, men er feil; i virkeligheten
+  verdsatte NO2 vannet på kontinentalt nivå.
+- **Å binde forventningen delvis til nabolandene (alfa 0,5)** løfter sør i 2022 (NO2 195 mot 211, snitt avvik 52,5), men
+  gjør 2023 verre. Det er ingen alfa som er best i begge årene.
+- **SystemSDP-en med Sverige er best i begge årene** (2022: 56,2 med NTC mot 93,5 med regelen; 2023: 18,0). Den setter
+  prisnivået selv og treffer nord i 2022 (NO3/NO4 40/31 mot 42/24, SE1/SE2 52/53 mot 59/62), men sør blir for billig
+  (NO2 152 mot 211). Fyllingen treffer dårligere (9–14 prosentpoeng). Uten Sverige er systemSDP-en dårligere enn regelen.
+
 ## Svenske linjer: flyt og NTC
 
 Kapasitetssjekken med svensk flyt (`sjekk_kapasitet.py 2023`):
@@ -233,9 +267,12 @@ Kapasitetssjekken med svensk flyt (`sjekk_kapasitet.py 2023`):
 
 1. ~~Budkurve som standard~~ (gjort: 5 trinn, spredning 0,5). Med systemSDP-en, Sverige og NTC for 2023: snitt avvik
    18,7 mot 21,9 uten; NO3/NO4 43/40 og SE1/SE2 42/43 (faktisk 39/30 og 40).
-2. ~~Tilsig per område fra faktisk produksjon~~ (gjort). Neste for 2022: normalkurven som mål i et ekstremt år
-   (f.eks. regelen mot fjorårets fylling eller en SDP med prisforventning for neste år).
-3. **Faktisk svensk tilsig for 2023** (produksjon og fylling per område fra ENTSO-E, nå hentet). Det kan forklare noe av
+2. ~~Tilsig per område fra faktisk produksjon~~ (gjort). ~~Normalkurven~~ (betinget normal som valg; hjelper fyllingen,
+   ikke prisen).
+3. **Prisnivået i sør i et år som 2022:** systemSDP-en med Sverige er best, men sør blir for billig og fyllingen treffer
+   dårligere. Neste: systemSDP med to regioner (nord/sør) for 2022, der flaskehalsen mellom dem faktisk var bindende,
+   og/eller betinget normal i systemSDP-ens justering per område.
+4. **Faktisk svensk tilsig for 2023** (produksjon og fylling per område fra ENTSO-E, nå hentet). Det kan forklare noe av
    prisnivået i Norrland.
-4. **Sesongen i systemSDP:** prisforventning for neste år (`neste_aar`) og en myk nedre grense på magasinet, se
+5. **Sesongen i systemSDP:** prisforventning for neste år (`neste_aar`) og en myk nedre grense på magasinet, se
    [systemsdp.md](systemsdp.md).

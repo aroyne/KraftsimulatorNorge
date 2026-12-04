@@ -81,3 +81,33 @@ def normalfylling(fylling, dager):
         y = med[o].values
         ut[o] = np.interp(dag, np.concatenate([x - 365, x, x + 365]), np.concatenate([y, y, y]))
     return pd.DataFrame(ut, index=dager)
+
+
+def varighet_avvik(uker=40):
+    """Hvor lenge et avvik fra normalfyllingen varer, per område (uker): τ i  avvik(uke) ≈ avvik(uke 1) · exp(−(uke − 1)/τ),
+    tilpasset NVEs (og ENTSO-Es) historiske fylling med minste kvadraters metode over ukene 1–«uker».
+    2023-tall: NO1 13, NO2 31, NO3 19, NO4 46, NO5 14, SE1 20, SE2 8, SE3 16, SE4 7 uker."""
+    from scipy.optimize import minimize_scalar
+    f = fylling_alle()
+    iso = f.index.isocalendar()
+    f = f[iso.week.values <= 52]
+    iso = f.index.isocalendar()
+    uke, aar = iso.week.values, iso.year.values
+    avvik = f - f.groupby(uke).median().loc[uke].values
+    w = np.arange(1, uker + 1)
+    tau = {}
+    for o in f.columns:
+        p = pd.DataFrame({"d": avvik[o].values, "u": uke, "a": aar}).pivot_table(index="a", columns="u", values="d")
+        p = p[p[1].notna()].reindex(columns=w)
+        feil = lambda t: np.nansum((p[w].values - p[1].values[:, None] * np.exp(-(w - 1) / t)[None, :]) ** 2)  # noqa: E731
+        tau[o] = minimize_scalar(feil, bounds=(1, 200), method="bounded").x
+    return pd.Series(tau)
+
+
+def betinget_normal(normal, fylling0, tid):
+    """Forventet fylling gitt startfyllingen: normal + avviket ved start, som avtar med tiden (varighet_avvik).
+    Et område som starter året langt under normalen, forventes å ligge under normalen en god stund."""
+    tau = varighet_avvik()[normal.columns]
+    t = (tid - tid[0]).total_seconds().values / (7 * 24 * 3600)
+    avvik0 = (fylling0[normal.columns] - normal.iloc[0]).values
+    return normal + np.exp(-t[:, None] / tau.values[None, :]) * avvik0[None, :]

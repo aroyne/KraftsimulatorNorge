@@ -331,10 +331,12 @@ def sverige(aar, tid):
                 magasin=magasin, fylling0=fylling0, normal=normal, info=info)
 
 
-def lag(aar=2023, med_sverige=False, kapasitet="fram"):
+def lag(aar=2023, med_sverige=False, kapasitet="fram", maalfylling="median"):
     """Inndata for ett år. med_sverige: SE1–SE4 er egne områder i modellen (ellers naboland med pris).
     kapasitet: «fram» (FRAM-kapasiteten hele året, som i scenarioer) eller «ntc» (handelskapasiteten som
-    faktisk ble gitt til markedet, time for time, fra ENTSO-E; for å gjenskape historiske år)."""
+    faktisk ble gitt til markedet, time for time, fra ENTSO-E; for å gjenskape historiske år).
+    maalfylling: fyllingen regelen trekker mot (feltet normal). «median» (historisk median per uke) eller «betinget» (forventet
+    fylling gitt startfyllingen: avviket ved start avtar gradvis, se vannkraft.betinget_normal)."""
     tid = _tidsakse(aar)
     omraader = OMRAADER + (SVERIGE if med_sverige else [])
     priv = DATA / "privat"
@@ -409,5 +411,9 @@ def lag(aar=2023, med_sverige=False, kapasitet="fram"):
             print(f"NTC mangler for {', '.join(mangler)}: bruker FRAM-kapasiteten")
     elif kapasitet != "fram":
         raise ValueError(f"ukjent kapasitet: {kapasitet}")
+    if maalfylling == "betinget":
+        normal = vk.betinget_normal(normal, fylling0, tid)
+    elif maalfylling != "median":
+        raise ValueError(f"ukjent maalfylling: {maalfylling}")
     return Inndata(tid, fb, vind, annet, reg, ureg, effekt, magasin, fylling0, normal, linjer, nabopriser,
                    naboeksport, info, omraader, kf, kt)

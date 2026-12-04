@@ -117,6 +117,7 @@ flowchart TD
 | Vannverdier | regelen | SDP per område (`--sdp`), systemSDP (`--system`, `--system2`) | `sonemodell`, `vannverdi`, `systemsdp` |
 | Forventet pris i regelen | regionens pris | områdets egen (`--egen`), hele systemets | `simuler_iterativt(forventning_fra=)` |
 | Bud fra regulert vannkraft | budkurve, 5 trinn, spredning 0,5 | én vannverdi (`--ettbud`) | `simuler(budtrinn=, budspredning=)` |
+| Fyllingen regelen trekker mot | historisk median per uke | forventet fylling gitt startfyllingen (`--betinget`) | `inndata.lag(maalfylling=)` |
 | Tilsig i historiske år | fordelt etter faktisk produksjon per område (ENTSO-E) | etter normal andel | `tilsig_fra_balanse(per_omraade=)` |
 
 ## Slik oppdateres skjemaet
