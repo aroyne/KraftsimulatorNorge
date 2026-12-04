@@ -28,6 +28,7 @@ Bygger på erfaringene fra [KraftsystemSimulator](../KraftsystemSimulator) (Ener
 - [Vannverdier med SDP](notater/vannverdier.md): vannverdikurver per område, sammenlignet med regelen med normalfylling
 - [Sverige som egne områder](notater/sverige.md): SE1–SE4 i modellen; volumene treffer, prisnivået i nord gjør det ikke
 - [Vannverdier med prisdannelse for hele systemet](notater/systemsdp.md): prisnivået kommer fra modellen selv; for flat sesong, for liten forskjell mellom nord og sør
+- [Standardscenarioer: krise, normal, lav](notater/scenarioer.md): prisnivå på kontinentet og forventninger; forventningen alene flytter prisen i Norge ±20–25 %
 - [Overføringskapasitet: FRAM mot NTC](notater/kapasitet_ntc.md): markedet fikk bruke mye mindre enn FRAM-kapasiteten i 2023, særlig rundt NO3; NTC time for time gir riktig systempris og større forskjell mellom nord og sør
 
 ## Kom i gang
@@ -50,6 +51,7 @@ python verktoy/valider_2023.py --sdp   # samme, med vannverdikurver fra SDP (eks
 python verktoy/valider_2023.py --sverige   # med SE1–SE4 som egne områder (kan kombineres med --sdp)
 python verktoy/valider_2023.py --sverige --system --ntc   # vannverdier for hele systemet og NTC time for time (--system2: nord og sør)
 python verktoy/sjekk_kapasitet.py 2023   # FRAM-kapasitet mot ENTSO-Es flyt og NTC
+python verktoy/scenarioer.py            # standardscenarioene krise, normal, lav (--forventning: 3 × 3)
 ```
 
 ## ENTSO-E

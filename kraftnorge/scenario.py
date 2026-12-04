@@ -1,0 +1,71 @@
+"""
+Standardscenarioer for prisene på kontinentet: krise, normal og lav.
+
+Hvert scenario er en pakke med to ting:
+  - prisnivå: snittprisen hos nabolandene i året som simuleres (EUR/MWh), vektet med kapasiteten Norden har
+    mot hvert land. Timeprofilen er fra et referanseår (ENTSO-E), skalert til nivået. Nivået har mye med
+    utbyggingen av fornybar kraft og kjernekraft på kontinentet å gjøre (og med gass- og CO₂-prisen).
+  - forventning: hva produsentene venter at prisnivået blir i årene etter, i forhold til i år
+    (systemsdp.beregn(neste_aar=...)). Høyere forventet pris → mer vann spares → høyere pris nå.
+
+Det er forventningen som gjør at samme vann og samme kontinentale priser kan gi ulik pris i Norge.
+I 2022 ventet produsentene at prisene skulle bli enda høyere, og forholdet mellom nabolandenes pris i
+slutten og starten av året var ca. 1,7. Med den forventningen treffer modellen 2022 langt bedre
+(notater/systemsdp.md). Krise og lav er satt symmetrisk rundt normalen (×1,6 og ×0,6).
+
+Utbygging i Norge (ny vind, nye kabler) er ikke en del av scenarioene; den skal brukeren kunne velge selv.
+Mye ny utbygging bør på sikt også trekke forventningen ned (ikke laget ennå).
+
+Kjør:  python verktoy/scenarioer.py
+"""
+
+from copy import copy
+
+import pandas as pd
+
+from kraftnorge import DATA
+
+SCENARIOER = {
+    "krise": {"prisnivaa": 200.0, "neste_aar": 1.6,
+              "tekst": "Krig eller energikrise: høye priser på kontinentet, og de ventes å bli enda høyere."},
+    "normal": {"prisnivaa": 80.0, "neste_aar": 1.0,
+               "tekst": "Et vanlig år: priser som i 2023, og neste år ventes å bli som i år."},
+    "lav": {"prisnivaa": 40.0, "neste_aar": 0.6,
+            "tekst": "Mye fornybar kraft og kjernekraft, ingen kriser: lave priser, og de ventes å falle videre."},
+}
+ERSTATNING = {"GB": "NL"}  # mangler i ENTSO-E-filen
+
+
+def prisnivaa(d, priser=None):
+    """Snittprisen hos nabolandene (EUR/MWh), vektet med kapasiteten fra modellområdene til hvert land."""
+    priser = d.nabopriser if priser is None else priser
+    ut = d.linjer[~d.linjer["til"].isin(d.omraader)]
+    vekt = ut.groupby("til")["kap_fram"].sum()
+    return float(((priser[vekt.index] * vekt).sum(axis=1) / vekt.sum()).mean())
+
+
+def entsoe_priser(d, aar):
+    """Nabolandenes timepriser fra ENTSO-E (data/entsoe/<år>/priser.csv) på modellens tidsakse."""
+    p = pd.read_csv(DATA / "entsoe" / str(aar) / "priser.csv", index_col=0)
+    p.index = pd.to_datetime(p.index, utc=True).tz_convert(d.tid.tz)
+    p = p.reindex(d.tid).interpolate(limit_direction="both")
+    return pd.DataFrame({n: p[ERSTATNING.get(n, n)] for n in d.nabopriser.columns}, index=d.tid)
+
+
+def anvend(d, navn, profilaar=None):
+    """Kopi av inndata med nabolandenes priser skalert til scenarioets prisnivå. Returnerer (inndata, neste_aar)."""
+    s = SCENARIOER[navn]
+    profilaar = profilaar or d.tid[0].year
+    profil = entsoe_priser(d, profilaar)
+    ny = copy(d)
+    ny.nabopriser = profil * (s["prisnivaa"] / prisnivaa(d, profil))
+    ny.info = {**d.info, "scenario": navn, "prisnivaa": s["prisnivaa"], "neste_aar": s["neste_aar"]}
+    return ny, s["neste_aar"]
+
+
+def kjor(d, navn, beta=0.02, logg=False):
+    """Simuler ett scenario med vannverdier for hele systemet (systemSDP, ett magasin)."""
+    from kraftnorge import sonemodell as sm, systemsdp
+    ds, neste_aar = anvend(d, navn)
+    tab = systemsdp.beregn(ds, beta=beta, neste_aar=neste_aar, logg=logg)
+    return ds, sm.simuler(ds, beta=beta, systemverdi=tab)

@@ -254,6 +254,41 @@ NO5 igjen og hadde samme pris som NO1. Hovedårsaken er den samme: systemets van
 grepet er en vannverdi for sør som ikke blandes med vannet i nord, f.eks. en systemSDP for sør der nord er et «naboland»
 med prisfunksjon og NTC time for time (som kontinentet), i stedet for et eget magasin med ukesgrense.
 
+### SDP for sør med nord som naboland
+
+`systemsdp.beregn_sor` (eksperimentell): sør (NO1, NO2, NO5, SE3, SE4) får sitt eget magasin, og nord er et naboland
+med prisfunksjon rundt nordens pris og flyten mot sør i en referansekjøring (systemSDP med ett magasin), og NTC time for
+time på linjene mellom dem. I timemodellen bruker sør denne vannverdien og nord systemets
+(`sonemodell.simuler(systemverdi=[...])`, `systemsdp.nord_og_sor`). Snitt avvik i månedspris:
+
+| | 2022 Norge, NTC | 2022 Sverige, NTC | 2023 Norge, NTC | 2023 Sverige, NTC |
+|---|---|---|---|---|
+| Ett magasin | **69,4** | **52,6** | 25,8 | **18,0** |
+| Sør-SDP | 91,4 | 85,9 | **22,9** | 18,7 |
+
+**Det gjør 2022 mye verre** (sør 45–70 EUR/MWh mot faktisk 190–210). Sør-SDP-en gir lavere vannverdi enn systemet
+(70 mot 105 ved 50 % fylling om høsten). Energibalansen forklarer det: med normalt tilsig (106 TWh), vind og annen fast
+produksjon (80 TWh) og import fra nord som i referansekjøringen (54 TWh, linjene fulle 58 % av timene) har sør ca. 15 TWh
+mer enn forbruket (189 TWh) og den faktiske eksporten (36 TWh). **Fysisk var sør ikke kort på energi i 2022.** Den høye
+prisen må komme fra prisforventningene, ikke fra knapphet på vann.
+
+### Prisforventning for neste år
+
+`systemsdp.beregn(neste_aar=...)` skalerer de kontinentale prisene i årene etter (SDP-en er ellers syklisk: samme år
+igjen og igjen). Testet med «nabo»: nabolandenes pris de siste 8 ukene / de første 8 (2022: 1,64 med Sverige, 1,92 uten;
+2023: 0,75–0,80). Snitt avvik i månedspris / fylling:
+
+| | 2022 Norge, FRAM | 2022 Norge, NTC | 2022 Sverige, NTC | 2023 Norge, NTC | 2023 Sverige, NTC |
+|---|---|---|---|---|---|
+| neste_aar = 1 | 55,6 / 11,7 | 69,4 / 12,4 | 52,6 / 8,5 | **25,8** / 10,1 | **18,0** / 8,8 |
+| neste_aar = «nabo» | **35,7** / 7,3 | **48,6** / 9,0 | **46,2** / 7,1 | 30,8 / 11,8 | 19,7 / 10,3 |
+
+- **I 2022 er dette det største enkeltgrepet så langt.** Bare Norge med FRAM: NO2 200 mot faktisk 211, snitt avvik 35,7
+  (fra 55,6), og fyllingen treffer bedre. Produsentene i 2022 verdsatte vannet etter at prisene skulle bli enda høyere.
+- **I 2023 blir det litt verre:** sør var allerede for billig, og forholdet under 1 senker det mer.
+- Forholdet mellom spotpriser på slutten og starten av året er en grov stedfortreder for forventningene. Det riktige er
+  terminprisene (for eksempel tysk årskontrakt for neste år) slik de var gjennom året. Ikke standard.
+
 ## Neste steg (forslag)
 
 1. ~~Sjekke kapasitetene mellom områdene~~ (gjort: NTC time for time, se [kapasitet_ntc.md](kapasitet_ntc.md)).
@@ -261,5 +296,5 @@ med prisfunksjon og NTC time for time (som kontinentet), i stedet for et eget ma
 3. **Faktisk svensk tilsig for 2023** fra ENTSO-E (produksjon og fylling per område), i stedet for et normalår.
 4. **Vær i alle ledd:** vind og forbruk per værår (FRAM har serier for 1991–2020), ikke bare tilsig. Et vått år er ofte
    også mildt og vindfullt.
-5. **Prisforventning for neste år:** 2023 var et overgangsår ut av energikrisen. `systemsdp.beregn` har valget
-   `neste_aar` (skalerer de kontinentale prisene i årene etter), men det er ikke prøvd ennå.
+5. ~~Prisforventning for neste år~~ (prøvd: stor forbedring i 2022, litt verre i 2023). Neste: terminpriser
+   (neste års kontrakt gjennom året) i stedet for forholdet mellom spotpriser på slutten og starten av året.

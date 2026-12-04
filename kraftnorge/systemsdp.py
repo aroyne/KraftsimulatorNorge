@@ -103,8 +103,13 @@ def verdikurver(d, ureg_uke, E_grid, beta, n_lam=300, prisfaktor=1.0):
 
 def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfylling=None, logg=False):
     """Vannverdikurver for systemet. Returnerer dict med S, VV (52 × n_K × n_S), klasse (52), og
-    forventet systempris per uke og klasse (for kontroll)."""
+    forventet systempris per uke og klasse (for kontroll).
+    neste_aar: prisnivået på kontinentet i årene etter, i forhold til dette (1: syklisk). «nabo»: nabolandenes
+    pris de siste 8 ukene delt på de første 8 (2022: 1,6–1,9, 2023: 0,75–0,8; se notater/systemsdp.md)."""
     O = d.omraader
+    if neste_aar == "nabo":
+        p = d.nabopriser.mean(axis=1)
+        neste_aar = float(p.iloc[-8 * 168:].mean() / p.iloc[:8 * 168].mean())
     scen = tilsigsscenarier()
     reg = sum(scen[o]["reg"] for o in O)  # (år × 52), MWh
     ureg = sum(scen[o]["ureg"] for o in O)
@@ -129,6 +134,19 @@ def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfyll
         smin = (mf[O] * d.magasin[O].values).sum(axis=1).values
 
     K, grenser = klasser(reg, n_K=n_K)
+    VV = _baklengs(R_aaret, R_neste, reg, K, S, E_grid, Smaks, n_K, sykler, smin)
+
+    # Klassene i året som simuleres
+    uke = np.minimum((d.tid.dayofyear.values - 1) // 7, UKER - 1)
+    aaret = np.bincount(uke, weights=d.tilsig_reg[O].sum(axis=1).values, minlength=UKER)[None, :]
+    Ka, _ = klasser(aaret, grenser)
+    return {"S": S, "VV": np.maximum(VV, 0.0), "klasse": np.roll(Ka[0], 1), "omraader": list(O)}
+
+
+def _baklengs(R_aaret, R_neste, reg, K, S, E_grid, Smaks, n_K, sykler, smin=None):
+    """Baklengs SDP over året for ett magasin, gjentatt til kurvene er sykliske. R: (år × 52 × n_E) verdikurver.
+    Returnerer VV (52 × n_K × n_S)."""
+    n_S = len(S)
     V = np.zeros((n_K, n_S))
     for syklus in range(sykler):
         R = R_aaret if syklus == sykler - 1 else R_neste
@@ -152,12 +170,7 @@ def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfyll
             V = Vny
         if syklus < sykler - 1:
             V = V - V.min()
-
-    # Klassene i året som simuleres
-    uke = np.minimum((d.tid.dayofyear.values - 1) // 7, UKER - 1)
-    aaret = np.bincount(uke, weights=d.tilsig_reg[O].sum(axis=1).values, minlength=UKER)[None, :]
-    Ka, _ = klasser(aaret, grenser)
-    return {"S": S, "VV": np.maximum(VV, 0.0), "klasse": np.roll(Ka[0], 1), "omraader": list(O)}
+    return VV
 
 
 def oppslag(tabell, uke, S_sys):
@@ -345,6 +358,78 @@ def beregn2(d, regioner=None, beta=0.02, n_S=21, n_E=21, n_tau=31, n_K=3, sykler
     aaret = np.bincount(uke, weights=d.tilsig_reg[O].sum(axis=1).values, minlength=UKER)[None, :]
     Ka, _ = klasser(aaret, grenser)
     return {"regioner": omr, "navn": navn, "S": S, "VV": np.maximum(VV, 0.0), "klasse": np.roll(Ka[0], 1)}
+
+
+# ---------------------------------------------------------------------------------------------------
+# SDP for sør, med nord som «naboland»
+# ---------------------------------------------------------------------------------------------------
+#
+# Med ett magasin blandes vann som er stengt inne i nord med knapt vann i sør (2022: systemets vannverdi
+# ca. 85 EUR/MWh, NO2 211). To magasiner med en ukesgrense for overføring hjalp ikke (grensen binder sjelden).
+# Her får sør sitt eget magasin, og nord behandles som et naboland: med prisfunksjon rundt nordens pris og
+# flyten mot sør i en referansekjøring, og med NTC time for time på linjene mellom nord og sør. Sør ser da
+# flaskehalsen time for time, som mot kontinentet.
+
+def beregn_sor(d, ref, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, nord=None, logg=False):
+    """Vannverdikurver for sør (områdene som ikke er i «nord», standard NORD). ref: resultat fra en kjøring
+    av sonemodellen (pris og flyt), som gir nordens pris og flyten mellom nord og sør. Returnerer en tabell
+    som beregn, med «omraader» = sør; brukes i sonemodell.simuler(systemverdi=[...])."""
+    nord = [o for o in d.omraader if o in (nord or NORD)]
+    sor = [o for o in d.omraader if o not in nord]
+    n = len(d.tid)
+    fast = (d.forbruk[sor] - d.vind[sor] - d.annet[sor]).sum(axis=1).values
+    pc, x0, eks, imp = region_naboer(d, sor)
+    # Nord som naboland: sør «eksporterer» x til nord (negativ: import fra nord)
+    c_ns, c_sn = overforing(d, nord, sor)
+    x_ns = np.zeros(n)
+    for _, r in d.linjer.iterrows():
+        k = f"{r['fra']}→{r['til']}"
+        if r["fra"] in nord and r["til"] in sor:
+            x_ns += ref.flyt[k].values
+        elif r["fra"] in sor and r["til"] in nord:
+            x_ns -= ref.flyt[k].values
+    v = d.forbruk[nord]
+    p_nord = ((ref.pris[nord] * v).sum(axis=1) / v.sum(axis=1)).values
+    pc = np.column_stack([pc, p_nord])
+    x0 = np.column_stack([x0, -x_ns])
+    eks = np.column_stack([eks, c_sn])
+    imp = np.column_stack([imp, c_ns])
+
+    scen = tilsigsscenarier()
+    reg = sum(scen[o]["reg"] for o in sor)
+    ureg = sum(scen[o]["ureg"] for o in sor)
+    Y = reg.shape[0]
+    Smaks = float(d.magasin[sor].sum())
+    eff = float(d.effekt[sor].sum())
+    S = np.linspace(0.0, Smaks, n_S)
+    E_grid = np.linspace(0.0, eff * 168 * 1.2, n_E)
+    R = np.stack([_region_kurver(fast, pc, x0, eks, imp, 0.0, eff, ureg[y], E_grid, beta) for y in range(Y)])
+    R = np.maximum(R, 0.0)  # E_grid starter i 0 = q_lo · timer
+    if logg:
+        print(f"  SDP for sør: {sor}, magasin {Smaks / 1e6:.1f} TWh, nord som naboland ({nord}), "
+              f"overføring nord→sør snitt {c_ns.mean():.0f} MW", flush=True)
+    K, grenser = klasser(reg, n_K=n_K)
+    VV = _baklengs(R, R, reg, K, S, E_grid, Smaks, n_K, sykler)
+    uke = np.minimum((d.tid.dayofyear.values - 1) // 7, UKER - 1)
+    aaret = np.bincount(uke, weights=d.tilsig_reg[sor].sum(axis=1).values, minlength=UKER)[None, :]
+    Ka, _ = klasser(aaret, grenser)
+    return {"S": S, "VV": np.maximum(VV, 0.0), "klasse": np.roll(Ka[0], 1), "omraader": sor}
+
+
+def nord_og_sor(d, beta=0.02, iterasjoner=1, logg=False):
+    """Vannverdier med ett magasin for hele systemet (brukes i nord) og et eget magasin for sør med nord som
+    naboland (beregn_sor). Referansekjøringen for nordens pris og flyt er systemSDP-en med ett magasin.
+    Returnerer listen som sonemodell.simuler(systemverdi=...) tar."""
+    from kraftnorge import sonemodell as sm
+    tab_sys = beregn(d, beta=beta, logg=logg)
+    nord = [o for o in d.omraader if o in NORD]
+    liste = [{**tab_sys, "brukes_for": nord}]
+    ref = sm.simuler(d, beta=beta, systemverdi=tab_sys)
+    for _ in range(iterasjoner):
+        tab_sor = beregn_sor(d, ref, beta=beta, logg=logg)
+        liste = [{**tab_sys, "brukes_for": nord}, tab_sor]
+        ref = sm.simuler(d, beta=beta, systemverdi=liste)
+    return liste
 
 
 def vannverdi_regioner(tabell, uke, S_reg):

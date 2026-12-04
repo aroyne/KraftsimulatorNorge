@@ -1,7 +1,7 @@
 # Slik virker modellen: flytskjema
 
 > Oppdateres når modellen endres. Sist oppdatert: desember 2026 (NTC time for time, regionens pris som forventning,
-> budkurve som standard, tilsig per område fra faktisk produksjon). Skjemaene er i Mermaid og vises direkte på GitHub og i VS Code (Markdown-forhåndsvisning).
+> budkurve som standard, tilsig per område fra faktisk produksjon, standardscenarioer for prisnivå og forventning). Skjemaene er i Mermaid og vises direkte på GitHub og i VS Code (Markdown-forhåndsvisning).
 
 ## 1. Oversikt: fra data til priser
 
@@ -108,10 +108,31 @@ flowchart TD
   deler til ulike priser, slik kraftverk med ulike magasiner gjør. Uten den går et nesten isolert område fra full
   produksjon til ingenting ved én pris.
 
-## 4. Valg og hvor de ligger i koden
+## 4. Scenarioer: prisnivå og forventning
+
+I simulatoren er det ikke et historisk år som skal gjenskapes, men dynamikken. Tre faste pakker bestemmer prisene på
+kontinentet og hva produsentene venter seg (se [scenarioer.md](scenarioer.md)):
+
+```mermaid
+flowchart LR
+    PAKKE["Scenario<br/>krise / normal / lav"] --> NIVA["Prisnivå på kontinentet<br/>200 / 80 / 40 EUR/MWh<br/>(timeprofil fra ENTSO-E, skalert)"]
+    PAKKE --> FORV["Forventning til årene etter<br/>×1,6 / ×1 / ×0,6"]
+    BRUKER["Brukerens valg<br/>utbygging i Norge:<br/>vind, kabler, forbruk"] --> INN2["Inndata"]
+    NIVA --> INN2
+    INN2 --> SDP2["SystemSDP<br/>vannverdier"]
+    FORV --> SDP2
+    SDP2 --> TIME2["Timemodellen"]
+    INN2 --> TIME2
+    TIME2 --> RES2["Priser, produksjon,<br/>eksport, fylling"]
+```
+
+Høyere forventet pris → mer vann spares → høyere pris nå. Forventningen alene flytter prisen i Norge med ±20–25 %.
+
+## 5. Valg og hvor de ligger i koden
 
 | Valg | Standard | Alternativ | Kode |
 |---|---|---|---|
+| Scenario | (historisk år) | krise, normal, lav | `scenario.kjor(d, navn)`, `verktoy/scenarioer.py` |
 | Område | NO1–NO5 | + SE1–SE4 (`--sverige`) | `inndata.lag(med_sverige=)` |
 | Linjekapasitet | FRAM (nominell) | NTC time for time (`--ntc`) | `inndata.lag(kapasitet=)` |
 | Vannverdier | regelen | SDP per område (`--sdp`), systemSDP (`--system`, `--system2`) | `sonemodell`, `vannverdi`, `systemsdp` |
@@ -124,4 +145,4 @@ flowchart TD
 
 Rediger Mermaid-blokkene over (tekst, ingen tegneverktøy). Sjekk at det vises riktig i forhåndsvisningen i VS Code
 eller på GitHub, og oppdater datoen øverst. Tommelfingerregel: nye datakilder i del 1, nye vannverdimetoder i del 2,
-endringer i markedsoppgjøret i del 3, nye valg i tabellen i del 4.
+endringer i markedsoppgjøret i del 3, scenarioer i del 4, nye valg i tabellen i del 5.

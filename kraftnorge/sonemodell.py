@@ -141,7 +141,8 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     laast: område → regulert produksjon (MW per time) som må produseres (byr til −50 EUR/MWh,
           uten hensyn til magasinet).
           Brukes til å måle hvordan prisen svarer på områdets produksjon (vannverdi.prisrespons).
-    systemverdi: vannverdikurver fra kraftnorge.systemsdp (beregn: ett magasin, beregn2: nord og sør).
+    systemverdi: vannverdikurver fra kraftnorge.systemsdp (beregn: ett magasin, beregn2: nord og sør,
+          eller en liste av tabeller fra nord_og_sor: ett magasin for nord, et eget for sør).
           Hvert område byr inn til vannverdien i sin region, justert for om det er fullere eller tommere
           enn regionen (se systemsdp).
     sigma: tall, eller per område (Series) eller per time og område (DataFrame).
@@ -225,7 +226,18 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     if vannverdier is not None:
         uke = np.minimum((d.tid.dayofyear.values - 1) // 7, 51)
         tabeller = [vannverdier[o] for o in d.omraader]
-    if systemverdi is not None:
+    flere = isinstance(systemverdi, list)
+    if flere:
+        # Flere tabeller (systemsdp.nord_og_sor): hver tabell har sitt magasin («omraader») og brukes for
+        # områdene i «brukes_for» (standard: de samme). Justeringen regnes relativt til tabellens magasin.
+        from kraftnorge.systemsdp import oppslag
+        uke = np.minimum((d.tid.dayofyear.values - 1) // 7, 51)
+        G = [np.array([o in T["omraader"] for o in d.omraader]) for T in systemverdi]
+        ti = np.array([next(j for j, T in enumerate(systemverdi) if o in T.get("brukes_for", T["omraader"]))
+                       for o in d.omraader])  # tabell per område
+        Mtab = np.array([Mmaks[g].sum() for g in G])
+        norm_tab = np.stack([(norm[:, g] * Mmaks[g]).sum(axis=1) / Mtab[j] for j, g in enumerate(G)], axis=1)
+    elif systemverdi is not None:
         from kraftnorge.systemsdp import vannverdi_regioner
         uke = np.minimum((d.tid.dayofyear.values - 1) // 7, 51)
         reg_liste = systemverdi.get("regioner", [list(d.omraader)])
@@ -243,7 +255,14 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
         flom = np.maximum(M - Mmaks, 0.0)
         M = M - flom
         f = M / Mmaks
-        if systemverdi is not None:
+        if flere:
+            S_tab = np.array([M[g].sum() for g in G])
+            v_tab = np.array([oppslag(T, uke[t], S_tab[j]) for j, T in enumerate(systemverdi)])
+            f_tab = S_tab / Mtab
+            avvik = np.clip(-((f - norm[t]) - (f_tab - norm_tab[t])[ti]) / sig[t],
+                            -np.log(MAKS_JUSTERING_SYSTEM), np.log(MAKS_JUSTERING_SYSTEM))
+            vv = np.maximum(v_tab[ti] * np.exp(avvik), vannverdi_min)
+        elif systemverdi is not None:
             S_reg = np.array([M[ri == j].sum() for j in range(len(Mreg))])
             v0 = vannverdi_regioner(systemverdi, uke[t], S_reg)[ri]
             f_reg = (S_reg / Mreg)[ri]
