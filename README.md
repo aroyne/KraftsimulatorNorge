@@ -24,6 +24,7 @@ Bygger på erfaringene fra [KraftsystemSimulator](../KraftsystemSimulator) (Ener
 
 - **[Slik virker modellen (flytskjema)](notater/modell_flytskjema.md)**: datagrunnlag, vannverdier og markedsoppgjøret time for time
 - **[Vannverdier: hva vi har lært](notater/vannverdier_oppsummering.md)**: hva SDP er, og hvilke mekanismer som bestemmer vannverdiene og prisen i Norge
+- [Simulatoren: plan for formidlingsverktøyet](notater/simulator_plan.md): forhåndsberegnet rutenett og nettapp (utkast)
 - [FRAM-datasettet (NVE)](notater/fram_datasett.md): åpent datasett for Nord-Europa, CC BY 4.0
 - [ODIN (KTH)](notater/odin.md): åpen nordisk dispatchmodell i Python
 - [Vannkraft per prisområde](notater/vannkraft_per_omraade.md): FRAM samlet og sammenlignet med NVE
@@ -59,6 +60,7 @@ python verktoy/sjekk_kapasitet.py 2023   # FRAM-kapasitet mot ENTSO-Es flyt og N
 python verktoy/scenarioer.py            # standardscenarioene krise, normal, lav (--forventning: 3 × 3) → data/resultater/
 python verktoy/scenarioer.py --vaeraar  # over værårene 1991–2019 (--rekke: etter hverandre)
 python verktoy/utbygging.py             # utbygging i Norge, på plass eller ventet (--vaeraar)
+python verktoy/forhandsberegn.py        # rutenett av valg over værårene til simulatoren → data/resultater/simulator/
 ```
 
 ## ENTSO-E

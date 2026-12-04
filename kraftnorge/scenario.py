@@ -126,8 +126,39 @@ def nokkeltall(d, r):
 _ARBEID = {}
 
 
-def _start(ds, tab, beta, vaer):
-    _ARBEID.update(ds=ds, tab=tab, beta=beta, vaer=vaer)
+def _start(ds, tab, beta, vaer, detaljer=False):
+    _ARBEID.update(ds=ds, tab=tab, beta=beta, vaer=vaer, detaljer=detaljer)
+
+
+def ukeserier(d, r):
+    """Ukesverdier (uke 0–51 i året; uke 51 tar med de siste dagene) for formidling: pris per område og i Norge
+    (forbruksvektet), prisnivået på kontinentet, fylling i Norge (%), og vannkraft, vind, forbruk og nettoeksport i
+    Norge (GWh per uke). Returnerer DataFrame med uke som indeks."""
+    uke = np.minimum((d.tid.dayofyear.values - 1) // 7, 51)
+    v = d.forbruk[OMRAADER]
+    no = (r.pris[OMRAADER] * v).sum(axis=1) / v.sum(axis=1)
+    M = d.magasin[OMRAADER]
+    ut_l = d.linjer[(d.linjer["fra"].isin(OMRAADER)) & ~d.linjer["til"].isin(OMRAADER)]
+    eks = sum(r.flyt[f"{a}→{b}"] for a, b in ut_l[["fra", "til"]].values)
+    ut_n = d.linjer[~d.linjer["til"].isin(d.omraader)]
+    vekt = ut_n.groupby("til")["kap_fram"].sum()
+    timer = pd.DataFrame({
+        **{f"pris {o}": r.pris[o] for o in d.omraader},
+        "pris Norge": no,
+        "pris kontinent": (d.nabopriser[vekt.index] * vekt).sum(axis=1) / vekt.sum(),
+        "fylling Norge (%)": 100 * (r.fylling[OMRAADER] * M).sum(axis=1) / M.sum(),
+    }, index=d.tid)
+    energi = pd.DataFrame({
+        "vannkraft Norge (GWh)": (r.vann_reg + r.vann_ureg)[OMRAADER].sum(axis=1),
+        "vind Norge (GWh)": d.vind[OMRAADER].sum(axis=1),
+        "forbruk Norge (GWh)": d.forbruk[OMRAADER].sum(axis=1),
+        "nettoeksport Norge (GWh)": eks,
+    }, index=d.tid) / 1e3
+    snitt = timer.groupby(uke).mean()
+    snitt["fylling Norge (%)"] = timer["fylling Norge (%)"].groupby(uke).last()
+    ut = pd.concat([snitt, energi.groupby(uke).sum()], axis=1)
+    ut.index.name = "uke"
+    return ut
 
 
 def _simuler_vaeraar(aar, startfylling="normal"):
@@ -143,12 +174,14 @@ def _simuler_vaeraar(aar, startfylling="normal"):
     rad, no = nokkeltall(dv, r)
     M = dv.magasin[OMRAADER]
     rad["Fylling Norge 1. jan (%)"] = 100 * float((dv.fylling0[OMRAADER] * M).sum() / M.sum())
+    if _ARBEID.get("detaljer"):
+        _ARBEID["serier"] = ukeserier(dv, r)
     return rad, no.resample("W").mean(), r.fylling[dv.omraader].iloc[-1]
 
 
 def _ett_vaeraar(aar):
     rad, uke, _ = _simuler_vaeraar(aar)
-    return aar, rad, uke
+    return aar, rad, uke, _ARBEID.pop("serier", None)
 
 
 def vaer_for_sdp(ds, hva="kontinent"):
@@ -219,22 +252,26 @@ def kjor_rekke(d, navn, aar=None, beta=0.02, vind=True, forbruk=True, kontinent=
 
 
 def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, kontinent=True,
-                 sdp_vaer="kontinent", forventet=None, logg=False):
+                 sdp_vaer="kontinent", forventet=None, detaljer=False, logg=False):
     """Ett scenario over mange værår (tilsig, og som standard vind og forbruk, fra FRAM; normal startfylling).
     kontinent=True: nabolandenes priser følger også været (kraftnorge/kontinent.py; krever vind).
     sdp_vaer: «kontinent» (standard) eller «alt»: hvert tilsigsscenario i SDP-en har også kontinentpriser (og vind og
     forbruk) fra samme værår (vaer_for_sdp). None: vannverdier på normalværsprofilen (for glatt, gir for høye
     vannverdier). Brukes bare når kontinent=True.
     forventet: utbygging som ventes i årene etter (se kjor).
+    detaljer=True: returnerer også ukeserier (se ukeserier) per værår som tredje element (dict værår → DataFrame).
     Vannverdiene regnes én gang. aar: standard 1991–2019 (vind mangler for 2020), 1991–2020 med bare tilsig.
     Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
     aar = aar or range(1991, 2020 if vind else 2021)
     ds, tab, vaer = _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet)
     arbeidere = arbeidere or max(1, (os.cpu_count() or 2) - 1)
     rader, uker = {}, {}
-    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, vaer)) as ex:
-        for a, rad, uke in ex.map(_ett_vaeraar, list(aar)):
-            rader[a], uker[a] = rad, uke
+    serier = {}
+    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, vaer, detaljer)) as ex:
+        for a, rad, uke, ser in ex.map(_ett_vaeraar, list(aar)):
+            rader[a], uker[a], serier[a] = rad, uke, ser
             if logg:
                 print(f"  {navn} {a}: Norge {rad['Norge (EUR/MWh)']:.0f} EUR/MWh", flush=True)
+    if detaljer:
+        return pd.DataFrame(rader).T, pd.DataFrame(uker), serier
     return pd.DataFrame(rader).T, pd.DataFrame(uker)
