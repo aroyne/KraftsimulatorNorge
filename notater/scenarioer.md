@@ -350,21 +350,34 @@ forbruk og kontinentpriser fra samme værår). Snittpris i Norge (EUR/MWh):
   hadde mer enn 2019), følger det med; vannverdiene er følsomme for dette.
 - Kontinentprisene følger bare residuallasten i hvert land; tilgjengelighet for kjernekraft (som i Frankrike 2022),
   brenselspriser og flyt mellom nabolandene er ikke med. GB følger NL fordi GB mangler i ENTSO-E etter 2020.
-- Hvert værår simuleres for seg fra normal fylling; et tørt år etter et tørt år er ikke med.
-- Forskjellen mellom nord og sør er liten med FRAM-kapasitet (2–25 EUR/MWh mellom NO2 og NO4).
+- I `--vaeraar` simuleres hvert værår for seg fra normal fylling; `--rekke` tar med tørt år etter tørt år, men bare i
+  den historiske rekkefølgen 1991–2019.
+- Forskjellen mellom nord og sør er liten med FRAM-kapasitet. Ett år (2023), NO2 − NO4 (EUR/MWh):
+
+  | | Krise | Normal | Lav |
+  |---|---|---|---|
+  | FRAM-kapasitet (standard) | 17 | 6 | 2 |
+  | NTC time for time (2023) | 30 | 15 | 6 |
+  | Snittpris Norge, FRAM / NTC | 178 / 164 | 63 / 55 | 25 / 22 |
+
+  Faktisk i 2023 var forskjellen 49 ved en systempris på 59 (se [kapasitet_ntc.md](kapasitet_ntc.md)). NTC gir to til
+  tre ganger så stor forskjell, men den er fortsatt for liten. Med NTC blir Norge 8–12 % billigere, fordi mindre
+  kapasitet sørover holder mer kraft i nord, og SE4 blir dyrere enn SE3. NTC er 2023-kalenderen (vedlikehold og
+  begrensninger det året) og følger ikke værårene.
 - Formen på prisprofilen er et historisk år per scenario (2022/2023/2024), ikke en modell av hva som gir formen. Nivået
   fra måned til måned er grunnlagsårets i alle scenarioene.
 - Utbyggingen ventes fullt ut i alle årene etter (ingen gradvis innfasing eller usikkerhet om den blir noe av). Ny
   vind har samme timeprofil som områdets vind i dag. Nye kabler kan bare legges på forbindelser som finnes.
 - Ventet utbygging endrer ikke prisene på kontinentet; mye ny eksport fra Norge senker dem bare gjennom β.
-- Grunnlaget bruker fortsatt produksjonsdata fra Energy-Charts (bare internt), så resultatene ligger i `data/privat/`.
+- Grunnlaget er ENTSO-E (forbruk, produksjon, utveksling, priser), NVE (FRAM) og SSB. Scenarioresultatene ligger i
+  `data/resultater/` og kan deles med kildehenvisning. Valideringen sammenligner med nordiske priser som opprinnelig
+  kommer fra Nord Pool, og ligger fortsatt i `data/privat/`.
 
 ## Neste steg (forslag)
 
-1. ~~Flere værår~~ (gjort: tilsig, vind, forbruk og kontinentpriser). Mulig videre: la vannverdiene se sammenhengen
-   mellom tilsig og kontinentpris (kontinentpris per tilsigsklasse i SDP-en), og kjør værår etter hverandre (tørt år
-   etter tørt år).
+1. ~~Flere værår~~ (gjort: tilsig, vind, forbruk og kontinentpriser, kontinentpris per værår i SDP-en, værår etter
+   hverandre).
 2. ~~Utbygging i Norge påvirker forventningen~~ (gjort). Mulig videre: gradvis innfasing og sannsynlighet for at
    utbyggingen blir noe av, nye forbindelser (ikke bare mer kapasitet på dem som finnes), og sol.
-3. **Grunnlag uten Energy-Charts:** forbruk og produksjon fra ENTSO-E, slik at resultatene kan publiseres.
+3. ~~Grunnlag uten Energy-Charts~~ (gjort for 2023; 2022 venter på flytdata fra ENTSO-E).
 4. ~~Formen på prisprofilen per scenario~~ (gjort: profilår 2022/2023/2024).

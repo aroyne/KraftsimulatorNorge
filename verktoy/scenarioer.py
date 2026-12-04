@@ -17,6 +17,8 @@ I tillegg:  --forventning   kjør hvert prisnivå med alle tre forventningene (3
                             --vaeraar (hvert år fra normal fylling; kjør den først). Forventningen (×1,6 / ×0,6)
                             gjelder bare det første året; --hvert-aar gjentar den hvert år
                             --sdp-vaer=kontinent|alt|ingen  hva vannverdiene ser per værår (standard: kontinentpriser)
+            --ntc           handelskapasiteten (NTC) time for time fra grunnlagsåret i stedet for FRAM-kapasiteten
+                            (større forskjell mellom nord og sør; filnavn med _ntc)
 """
 
 import sys
@@ -33,6 +35,8 @@ from kraftnorge import sonemodell as sm, systemsdp  # noqa: E402
 AAR = int(next((a for a in sys.argv[1:] if a.isdigit()), 2023))
 ALLE = "--forventning" in sys.argv
 VAERAAR = "--vaeraar" in sys.argv
+NTC = "--ntc" in sys.argv
+MERKE = f"{AAR}_ntc" if NTC else str(AAR)  # i filnavnene
 REKKE = "--rekke" in sys.argv
 FORVENTNING = "hvert" if "--hvert-aar" in sys.argv else "første"
 BARE_TILSIG = "--bare-tilsig" in sys.argv
@@ -55,7 +59,7 @@ def vaeraar(d):
         print(f"{navn}: værårene {PERIODE} …", flush=True)
         tab, uke = scenario.kjor_vaeraar(d, navn, vind=not BARE_TILSIG, forbruk=not BARE_TILSIG,
                                             kontinent=not FAST_KONTINENT, sdp_vaer=SDP_VAER)
-        tab.to_csv(UT / f"vaeraar_{navn}_{AAR}.csv", float_format="%.1f")
+        tab.to_csv(UT / f"vaeraar_{navn}_{MERKE}.csv", float_format="%.1f")
         alle[navn], uker[navn] = tab, uke
     # Sammendrag: median og 10–90 % over værårene
     kol = ["Norge (EUR/MWh)", "NO2", "NO4", "Vinter Norge (jan–mar, nov–des)", "Sommer Norge (mai–aug)",
@@ -67,7 +71,7 @@ def vaeraar(d):
             q = tab[k].quantile([0.1, 0.5, 0.9])
             sam[(k, navn)] = f"{q[0.5]:.0f} ({q[0.1]:.0f}–{q[0.9]:.0f})"
     sam = pd.Series(sam).unstack()[list(scenario.SCENARIOER)]
-    sam.to_csv(UT / f"vaeraar_sammendrag_{AAR}.csv")
+    sam.to_csv(UT / f"vaeraar_sammendrag_{MERKE}.csv")
     print(f"\nMedian over værårene {PERIODE} (10–90 % i parentes)")
     print(sam.loc[kol].to_string())
     tørr = {n: t["Norge (EUR/MWh)"].idxmax() for n, t in alle.items()}
@@ -85,12 +89,12 @@ def vaeraar(d):
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(fontsize=8, frameon=False)
     fig.tight_layout()
-    fig.savefig(UT / f"vaeraar_{AAR}.png", dpi=130)
+    fig.savefig(UT / f"vaeraar_{MERKE}.png", dpi=130)
     print(f"\n→ {UT.relative_to(DATA.parent)}/")
 
 
 def _en_rekke(navn):
-    d = inndata.lag(AAR, med_sverige=True)
+    d = inndata.lag(AAR, med_sverige=True, kapasitet="ntc" if NTC else "fram")
     return navn, scenario.kjor_rekke(d, navn, sdp_vaer=SDP_VAER, forventning=FORVENTNING)
 
 
@@ -102,8 +106,8 @@ def rekke():
     kol = ["Norge (EUR/MWh)", "Fylling Norge 1. jan (%)", "Laveste fylling Norge (%)", "Fylling Norge 31. des (%)"]
     sam, aarvis = {}, {}
     for navn, (tab, uke) in res.items():
-        tab.to_csv(UT / f"rekke_{navn}_{AAR}.csv", float_format="%.1f")
-        fri = pd.read_csv(UT / f"vaeraar_{navn}_{AAR}.csv", index_col=0)
+        tab.to_csv(UT / f"rekke_{navn}_{MERKE}.csv", float_format="%.1f")
+        fri = pd.read_csv(UT / f"vaeraar_{navn}_{MERKE}.csv", index_col=0)
         for v, t in [("uavhengige", fri), ("etter hverandre", tab)]:
             p = t["Norge (EUR/MWh)"]
             q = p.quantile([0.1, 0.5, 0.9])
@@ -113,7 +117,7 @@ def rekke():
         aarvis[navn] = pd.DataFrame({"uavhengige": fri["Norge (EUR/MWh)"], "etter hverandre": tab["Norge (EUR/MWh)"],
                                      "fylling 1. jan": tab["Fylling Norge 1. jan (%)"]})
     sam = pd.DataFrame(sam).T
-    sam.to_csv(UT / f"rekke_sammendrag_{AAR}.csv", float_format="%.1f")
+    sam.to_csv(UT / f"rekke_sammendrag_{MERKE}.csv", float_format="%.1f")
     pd.set_option("display.width", 200)
     print(sam.round(1).to_string())
     for navn, t in aarvis.items():
@@ -132,14 +136,14 @@ def rekke():
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(fontsize=8, frameon=False)
     fig.tight_layout()
-    fig.savefig(UT / f"rekke_{AAR}.png", dpi=130)
+    fig.savefig(UT / f"rekke_{MERKE}.png", dpi=130)
     print(f"\n→ {UT.relative_to(DATA.parent)}/")
 
 
 def main():
     if REKKE:
         return rekke()
-    d = inndata.lag(AAR, med_sverige=True)
+    d = inndata.lag(AAR, med_sverige=True, kapasitet="ntc" if NTC else "fram")
     if VAERAAR:
         return vaeraar(d)
     rader, uke = {}, {}
@@ -150,7 +154,7 @@ def main():
         rader[navn] = rad
         uke[navn] = (no.resample("W").mean(), ds.nabopriser.mean(axis=1).resample("W").mean())
     tab = pd.DataFrame(rader)
-    tab.to_csv(UT / f"scenarioer_{AAR}.csv", float_format="%.1f")
+    tab.to_csv(UT / f"scenarioer_{MERKE}.csv", float_format="%.1f")
     pd.set_option("display.width", 200)
     print(tab.round(1).to_string())
 
@@ -164,7 +168,7 @@ def main():
                 print(f"  prisnivå {nivaa}, forventning {forv}: Norge {kryss[(nivaa, forv)]:.0f}", flush=True)
         k = pd.Series(kryss).unstack()
         k.index.name, k.columns.name = "prisnivå", "forventning"
-        k.to_csv(UT / f"prisnivaa_forventning_{AAR}.csv", float_format="%.1f")
+        k.to_csv(UT / f"prisnivaa_forventning_{MERKE}.csv", float_format="%.1f")
         print("\nSnittpris Norge (EUR/MWh): prisnivå på kontinentet (rader) × forventning (kolonner)")
         print(k[list(scenario.SCENARIOER)].loc[list(scenario.SCENARIOER)].round(0).to_string())
 
@@ -178,7 +182,7 @@ def main():
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(ncol=3, fontsize=8, frameon=False)
     fig.tight_layout()
-    fig.savefig(UT / f"scenarioer_{AAR}.png", dpi=130)
+    fig.savefig(UT / f"scenarioer_{MERKE}.png", dpi=130)
     print(f"\n→ {UT.relative_to(DATA.parent)}/")
 
 
