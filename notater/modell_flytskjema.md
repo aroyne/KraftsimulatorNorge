@@ -65,7 +65,7 @@ flowchart LR
         C1["Slå sammen magasinene<br/>(ett, eller nord og sør)"] --> C2["For hver uke og hvert værår 1991–2020:<br/>pris fra tilbud og etterspørsel,<br/>eksport etter nabolandenes prisfunksjon"]
         C2 --> C3["Baklengs over året, gjentatt<br/>til kurvene er sykliske"]
         C3 --> C4["Vannverdi for systemet<br/>(uke, tilsigsklasse, fylling)"]
-        C4 --> C5["Per område: × justering for om<br/>området er fullere eller tommere<br/>enn systemet"]
+        C4 --> C5["Per område: × justering for om<br/>området er fullere eller tommere<br/>enn systemet (1/5–5)"]
     end
 ```
 

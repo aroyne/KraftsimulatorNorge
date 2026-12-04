@@ -214,6 +214,46 @@ Konklusjon: `beregn2` legges til side. For at to regioner skal hjelpe, må SDP-e
 eksport- og overføringskurver per uke som i `_region_kurver`, men med overføringen inne i timeoppgjøret), og justeringen
 per område må regnes relativt til systemet, ikke regionen.
 
+### Hvorfor sør blir for billig i 2022
+
+Ett magasin, Sverige, NTC (best av variantene for 2022). Per måned for NO2: systemets vannverdi fra SDP-en, faktoren for
+området (fylling relativt til systemet) og prisen:
+
+| Måned | 1 | 3 | 5 | 7 | 8 | 9 | 10 | 12 |
+|---|---|---|---|---|---|---|---|---|
+| Systemets vannverdi | 86 | 85 | 95 | 85 | 87 | 92 | 87 | 82 |
+| Faktor NO2 (tak 3) | 2,9 | 2,3 | 1,7 | 3,0 | 3,0 | 3,0 | 3,0 | 2,2 |
+| NO2 modell | 143 | 175 | 102 | 192 | 217 | 222 | 109 | 144 |
+| NO2 faktisk | 140 | 192 | 163 | 258 | 443 | 354 | 127 | 257 |
+| Tyskland | 168 | 252 | 178 | 315 | 465 | 346 | 153 | 252 |
+
+- **Systemets vannverdi er 80–95 EUR/MWh hele året**, mens kontinentet lå på 130–465. Selv med nesten tomt system (20 %)
+  gir SDP-en bare ca. 185 om høsten. Grunnen er at alt vannet er i ett magasin: overskuddet i nord, som i 2022 var stengt
+  inne bak flaskehalsene (NO4 24, SE1/SE2 ca. 60 EUR/MWh), regnes som vann hele systemet kan bruke. Systemets vannverdi
+  blir et snitt av billig vann i nord og knapt vann i sør.
+- **Sør får høy pris bare gjennom faktoren for området**, og den traff taket 3 fra juli til oktober.
+- Kablene fra NO2 til kontinentet var fulle bare 8–80 % av timene, så NO2 var ikke stengt ute fra kontinentet: prisen
+  er NO2s egen vannverdi.
+
+**Tak 5 for systemSDP-en** (`MAKS_JUSTERING_SYSTEM`, ny standard; regelen beholder 3). Snitt avvik i månedspris / fylling:
+
+| | 2022 Norge, NTC | 2022 Sverige, NTC | 2023 Norge, NTC | 2023 Sverige, NTC |
+|---|---|---|---|---|
+| Tak 3 | 81,6 / 14,0 | 56,2 / 9,8 | 25,8 / 10,1 | 18,0 / 8,8 |
+| **Tak 5** | **69,4** / 12,4 | **52,6** / 8,5 | 25,8 / 10,1 | 18,0 / 8,8 |
+| Tak 10 | 65,5 / 11,2 | 52,2 / 8,3 | 25,8 / 10,1 | 18,0 / 8,8 |
+| Tak 5, σ 0,07 | 64,3 / 11,0 | 50,9 / 8,0 | 25,3 / 10,0 | 17,5 / 8,6 |
+
+Taket binder aldri i 2023. Med tak 5 (Sverige, NTC): NO1/NO2/NO5 150/169/127 mot faktisk 193/211/192, NO3/NO4 36/25 mot
+42/24, SE1/SE2 53/54 mot 59/62, SE3/SE4 119/130 mot 129/152. σ 0,07 hjelper litt, men er ikke tatt i bruk (ett parameter
+til tilpasset ett år).
+
+**Det som gjenstår:** NO5 blir for billig (127 mot 192). NO5 eksporterer fullt til NO2 nesten hele året, prisen settes av
+egen vannverdi (systemet × faktor 1–2), og modellen tapper NO5 om høsten (56–66 % mot NVE 70–86 %). I virkeligheten holdt
+NO5 igjen og hadde samme pris som NO1. Hovedårsaken er den samme: systemets vannverdi er for lav for sør. Det riktige
+grepet er en vannverdi for sør som ikke blandes med vannet i nord, f.eks. en systemSDP for sør der nord er et «naboland»
+med prisfunksjon og NTC time for time (som kontinentet), i stedet for et eget magasin med ukesgrense.
+
 ## Neste steg (forslag)
 
 1. ~~Sjekke kapasitetene mellom områdene~~ (gjort: NTC time for time, se [kapasitet_ntc.md](kapasitet_ntc.md)).

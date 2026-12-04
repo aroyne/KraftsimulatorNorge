@@ -31,7 +31,7 @@ Forenklinger:
 I sonemodellen brukes systemets vannverdi for hvert område, justert for om området er fullere eller
 tommere enn systemet (i forhold til normalen):
     vannverdi_o = VV_system(uke, klasse, S_system) · exp(−[(f_o − normal_o) − (f_sys − normal_sys)] / σ)
-der faktoren exp(…) holdes mellom 1/3 og 3 (sonemodell.MAKS_JUSTERING).
+der faktoren exp(…) holdes mellom 1/5 og 5 (sonemodell.MAKS_JUSTERING_SYSTEM).
 """
 
 import numpy as np

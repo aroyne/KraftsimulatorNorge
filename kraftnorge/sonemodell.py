@@ -33,6 +33,10 @@ BETA = 0.02  # EUR/MWh per MW: prisendring i nabolandet per MW ekstra eksport (t
 # (regelen med normalfylling) eller systemets vannverdi (systemsdp). Uten tak kan et lite magasin som er
 # langt fra normalkurven (f.eks. SE4) få vannverdier på flere tusen EUR/MWh.
 MAKS_JUSTERING = 3.0
+# Med systemSDP (ett magasin) er systemets vannverdi et snitt av vann som er stengt inne i nord og knapt vann i sør.
+# I 2022 måtte sør løftes 3–5 ganger over systemets vannverdi (NO2 211 EUR/MWh, systemet ca. 85). Taket 3 bandt fra
+# juli til oktober; 5 gir snitt avvik i månedspris 52,6 mot 56,2 (Sverige, NTC) og endrer ingenting i 2023.
+MAKS_JUSTERING_SYSTEM = 5.0
 # Budkurve: regulert vannkraft i hvert område byr inn i BUDTRINN like store deler, til vannverdien ×
 # exp(BUDSPREDNING × z) (z: normalfordelte kvantiler; 0,5 gir 0,52–1,93 × vannverdien). Etterligner at
 # kraftverkene har ulike vannverdier. Testet mot 2023 og 2022 (0,5–0,7 best), se notater/kapasitet_ntc.md.
@@ -243,7 +247,8 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
             S_reg = np.array([M[ri == j].sum() for j in range(len(Mreg))])
             v0 = vannverdi_regioner(systemverdi, uke[t], S_reg)[ri]
             f_reg = (S_reg / Mreg)[ri]
-            avvik = np.clip(-((f - norm[t]) - (f_reg - norm_reg[t][ri])) / sig[t], -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))
+            avvik = np.clip(-((f - norm[t]) - (f_reg - norm_reg[t][ri])) / sig[t],
+                            -np.log(MAKS_JUSTERING_SYSTEM), np.log(MAKS_JUSTERING_SYSTEM))
             vv = np.maximum(v0 * np.exp(avvik), vannverdi_min)
         elif vannverdier is None:
             avvik = np.clip(-(f - norm[t]) / sig[t], -np.log(MAKS_JUSTERING), np.log(MAKS_JUSTERING))
