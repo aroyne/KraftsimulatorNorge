@@ -184,11 +184,39 @@ I virkeligheten var nord mye billigere. Modellen treffer hvor ofte det er prisfo
 timene), men forskjellen blir for liten når den først oppstår. En mulig forklaring er at kapasitetene i FRAM (f.eks. SE2→SE3
 7300 MW) er høyere enn det som faktisk var tilgjengelig i 2023. Det kan sjekkes mot ENTSO-Es fysiske flyt per linje.
 
+### To magasiner for 2022 (desember 2026)
+
+2022 var året der flaskehalsen mellom nord og sør faktisk var bindende (NO2 211, NO4 24 EUR/MWh). Med budkurve, tilsig per
+område og NTC/FRAM. Snitt avvik i månedspris (EUR/MWh) / fylling mot NVE (prosentpoeng):
+
+| | Norge, FRAM | Norge, NTC | Sverige, FRAM | Sverige, NTC |
+|---|---|---|---|---|
+| Ett magasin | **63,6** / 12,3 | **81,6** / 14,0 | **65,0** / 13,2 | **56,2** / 9,8 |
+| Nord/sør | 81,0 / 17,4 | 85,9 / 14,9 | 84,9 / 21,6 | 80,7 / 19,3 |
+| Ett magasin, kjent årstilsig | 60,6 / 11,4 | 77,4 / 13,3 | 65,4 / 13,5 | 57,4 / 10,0 |
+| Nord/sør, kjent årstilsig | 77,4 / 14,7 | 81,8 / 12,1 | 84,7 / 20,4 | 79,4 / 17,3 |
+
+**To magasiner er verre i alle tilfellene, også i 2022.** Sør blir billigere og nord dyrere enn med ett magasin, altså
+motsatt av det som trengs. Med Sverige og FRAM får alle ni områdene samme pris (96).
+
+Grunnen er justeringen per område. Med ett magasin regnes den relativt til hele systemet: sør var under normalen og nord
+over, så sør får høyere og nord lavere vannverdi enn systemet. Det er den som gir forskjellen mellom nord og sør. Med to
+magasiner regnes justeringen relativt til regionen, og da forsvinner forskjellen, siden alle områdene i sør er omtrent
+like langt under normalen. Den skulle i stedet komme fra regionenes vannverdier, men SDP-en har ukesteg: overføringen er
+en energigrense per uke (kapasitet × 168 timer), og den binder sjelden selv om linjene er fulle mange timer. SDP-en jevner
+da ut vannverdiene mellom regionene.
+
+**Kjent årstilsig** (SDP-ens tilsigsscenarier skalert til årets faktiske tilsig per område, som om produsentene visste
+det på forhånd) endrer lite (0–4 EUR/MWh). NO2 hadde bare ca. 10 % mindre tilsig enn normalt i 2022 etter energibalansen.
+Forventet tilsig forklarer altså ikke at sør blir for billig.
+
+Konklusjon: `beregn2` legges til side. For at to regioner skal hjelpe, må SDP-en se flaskehalsen time for time (f.eks.
+eksport- og overføringskurver per uke som i `_region_kurver`, men med overføringen inne i timeoppgjøret), og justeringen
+per område må regnes relativt til systemet, ikke regionen.
+
 ## Neste steg (forslag)
 
-1. **Sjekke kapasitetene mellom områdene** mot ENTSO-Es fysiske flyt per linje for 2023 (største flyt som faktisk gikk,
-   og hvor ofte linjene var fulle). Er de lavere enn i FRAM, forklarer det trolig mye av forskjellen mellom nord og sør, og
-   da kan også `beregn2` bli nyttig.
+1. ~~Sjekke kapasitetene mellom områdene~~ (gjort: NTC time for time, se [kapasitet_ntc.md](kapasitet_ntc.md)).
 2. **Myk nedre grense** på magasinet (straff som øker når fyllingen går under historisk minimum), kalibrert mot NVE.
 3. **Faktisk svensk tilsig for 2023** fra ENTSO-E (produksjon og fylling per område), i stedet for et normalår.
 4. **Vær i alle ledd:** vind og forbruk per værår (FRAM har serier for 1991–2020), ikke bare tilsig. Et vått år er ofte
