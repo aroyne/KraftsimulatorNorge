@@ -17,8 +17,8 @@ I tillegg:  --forventning   kjør hvert prisnivå med alle tre forventningene (3
                             --vaeraar (hvert år fra normal fylling; kjør den først). Forventningen (×1,6 / ×0,6)
                             gjelder bare det første året; --hvert-aar gjentar den hvert år
                             --sdp-vaer=kontinent|alt|ingen  hva vannverdiene ser per værår (standard: kontinentpriser)
-            --ntc           handelskapasiteten (NTC) time for time fra grunnlagsåret i stedet for FRAM-kapasiteten
-                            (større forskjell mellom nord og sør; filnavn med _ntc)
+            --fram          FRAM-kapasiteten hele året i stedet for handelskapasiteten (NTC) time for time fra
+                            grunnlagsåret, som er standard (scenario.KAPASITET; filnavn med _fram)
 """
 
 import sys
@@ -35,8 +35,8 @@ from kraftnorge import sonemodell as sm, systemsdp  # noqa: E402
 AAR = int(next((a for a in sys.argv[1:] if a.isdigit()), 2023))
 ALLE = "--forventning" in sys.argv
 VAERAAR = "--vaeraar" in sys.argv
-NTC = "--ntc" in sys.argv
-MERKE = f"{AAR}_ntc" if NTC else str(AAR)  # i filnavnene
+KAPASITET = "fram" if "--fram" in sys.argv else scenario.KAPASITET
+MERKE = f"{AAR}_fram" if KAPASITET == "fram" else str(AAR)  # i filnavnene
 REKKE = "--rekke" in sys.argv
 FORVENTNING = "hvert" if "--hvert-aar" in sys.argv else "første"
 BARE_TILSIG = "--bare-tilsig" in sys.argv
@@ -94,7 +94,7 @@ def vaeraar(d):
 
 
 def _en_rekke(navn):
-    d = inndata.lag(AAR, med_sverige=True, kapasitet="ntc" if NTC else "fram")
+    d = inndata.lag(AAR, med_sverige=True, kapasitet=KAPASITET)
     return navn, scenario.kjor_rekke(d, navn, sdp_vaer=SDP_VAER, forventning=FORVENTNING)
 
 
@@ -143,7 +143,7 @@ def rekke():
 def main():
     if REKKE:
         return rekke()
-    d = inndata.lag(AAR, med_sverige=True, kapasitet="ntc" if NTC else "fram")
+    d = inndata.lag(AAR, med_sverige=True, kapasitet=KAPASITET)
     if VAERAAR:
         return vaeraar(d)
     rader, uke = {}, {}

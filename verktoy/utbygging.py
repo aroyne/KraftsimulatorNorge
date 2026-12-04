@@ -26,6 +26,10 @@ UT = inndata.resultatmappe("scenarioer")
 FORDELING = {"NO2": 0.5, "NO3": 0.2, "NO4": 0.3}  # ny vind: mest havvind i sør, resten på land i Midt- og Nord-Norge
 
 
+# Nettforsterkning nord–sør: der handelskapasiteten (NTC) i 2023 var minst (NO3→NO1 175 MW, NO3→NO5 120 MW i snitt)
+NETT_NORD_SOR = {("NO3", "NO4"): 1000, ("NO1", "NO3"): 1000, ("NO3", "NO5"): 500}
+
+
 def vind(twh):
     return {o: twh * a for o, a in FORDELING.items()}
 
@@ -37,6 +41,8 @@ UTBYGGINGER = {
     "+20 TWh forbruk (industri)": {"forbruk": {"NO2": 8, "NO3": 4, "NO4": 8}},
     "+20 TWh vind og +20 TWh forbruk": {"vind": vind(20), "forbruk": {"NO2": 8, "NO3": 4, "NO4": 8}},
     "+1400 MW kabel NO2–DE": {"kabler": {("NO2", "DE-LU"): 1400}},
+    "Nett nord–sør": {"kabler": NETT_NORD_SOR},
+    "+20 TWh vind og nett nord–sør": {"vind": vind(20), "kabler": NETT_NORD_SOR},
 }
 
 
@@ -73,7 +79,7 @@ def vaeraar(d):
 
 
 def main():
-    d = inndata.lag(2023, med_sverige=True)
+    d = inndata.lag(2023, med_sverige=True, kapasitet=scenario.KAPASITET)
     if VAERAAR:
         return vaeraar(d)
     rader = {}

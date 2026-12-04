@@ -1,7 +1,7 @@
 # Standardscenarioer: prisnivå på kontinentet og forventninger
 
 > Desember 2026. Kode: `kraftnorge/scenario.py`, `python verktoy/scenarioer.py [--forventning] [--vaeraar]`.
-> Grunnlag: 2023 (forbruk, vind, tilsig, magasin), NO1–NO5 og SE1–SE4, FRAM-kapasitet, systemSDP med ett magasin.
+> Grunnlag: 2023 (forbruk, vind, tilsig, magasin), NO1–NO5 og SE1–SE4, handelskapasitet (NTC) time for time fra 2023, systemSDP med ett magasin.
 
 ## Hvorfor
 
@@ -33,16 +33,17 @@ prisene på kontinentet og av forventningene. Simulatoren får tre faste pakker.
 |---|---|---|---|
 | Prisnivå kontinent | 200 | 80 | 40 |
 | Profilår (formen innen måneden) | 2022 | 2023 | 2024 |
-| Snittpris Norge (forbruksvektet) | 178 | 63 | 25 |
-| NO2 / NO4 | 187 / 169 | 66 / 60 | 26 / 24 |
-| SE1 / SE3 | 169 / 174 | 60 / 63 | 25 / 25 |
-| Vinter / sommer, Norge | 213 / 145 | 77 / 50 | 31 / 20 |
-| Vannkraft Norge (TWh) | 129 | 140 | 146 |
-| Nettoeksport Norge (TWh) | 10 | 21 | 27 |
-| Laveste fylling / fylling 31. desember, Norge (%) | 23 / 71 | 19 / 59 | 16 / 52 |
+| Snittpris Norge (forbruksvektet) | 164 | 55 | 22 |
+| NO2 / NO4 | 180 / 150 | 63 / 48 | 24 / 19 |
+| SE1 / SE3 / SE4 | 149 / 164 / 181 | 49 / 57 / 69 | 21 / 23 / 30 |
+| Vinter / sommer, Norge | 200 / 133 | 69 / 43 | 27 / 17 |
+| Vannkraft Norge (TWh) | 130 | 138 | 143 |
+| Nettoeksport Norge (TWh) | 12 | 19 | 24 |
+| Laveste fylling / fylling 31. desember, Norge (%) | 23 / 69 | 20 / 61 | 18 / 55 |
 
-Med sentrert budkurve (se «Værårene etter hverandre») og egen prisprofil per scenario (se «Formen på prisprofilen»).
-Med 2023-profilen for alle var snittprisen 177 / 63 / 26, og før sentreringen 155 / 54 / 22.
+Med sentrert budkurve (se «Værårene etter hverandre»), egen prisprofil per scenario (se «Formen på prisprofilen») og
+NTC time for time. Med FRAM-kapasitet var snittprisen 178 / 63 / 25, med 2023-profilen for alle 177 / 63 / 26, og før
+sentreringen 155 / 54 / 22.
 Norge ligger på 65–90 % av prisnivået på kontinentet. I krisen sparer produsentene vann (mindre eksport, fullere
 magasiner ved nyttår); i lavprisscenarioet bruker de vannet nå, før prisene faller videre.
 
@@ -52,13 +53,13 @@ Snittpris i Norge (EUR/MWh), prisnivå på kontinentet (rader) mot forventning (
 
 | Prisnivå \ forventning | Krise (×1,6) | Normal (×1) | Lav (×0,6) |
 |---|---|---|---|
-| Krise (200) | **178** | 150 | 122 |
-| Normal (80) | 76 | **63** | 50 |
-| Lav (40) | 38 | 32 | **25** |
+| Krise (200) | **164** | 136 | 107 |
+| Normal (80) | 68 | **55** | 43 |
+| Lav (40) | 35 | 28 | **22** |
 
 - **Forventningen alene flytter prisen i Norge med omtrent ±20 %**, med samme andel på alle prisnivåer.
-- Et normalt år med frykt for krise gir 76 mot 63: prisen stiger før noe har skjedd (som i 2022).
-- En krise som ventes å gå over gir 122 mot 178: vannet brukes mens prisene er høye.
+- Et normalt år med frykt for krise gir 68 mot 55: prisen stiger før noe har skjedd (som i 2022).
+- En krise som ventes å gå over gir 107 mot 164: vannet brukes mens prisene er høye.
 
 ### Formen på prisprofilen
 
@@ -96,8 +97,9 @@ lav får en dypere soldal. Normal er uendret (profilår = grunnlagsår).
 
 ## Over værårene 1991–2019
 
-> Tallene for værårene og utbyggingen under er regnet med 2023-profilen for alle scenarioene, før egen prisprofil
-> per scenario. De kjøres på nytt når forbruk og produksjon for nabolandene i 2022 og 2024 er hentet.
+> Tallene for værårene (også værårene etter hverandre og utbyggingen over værårene) er regnet med FRAM-kapasitet og
+> 2023-profilen for alle scenarioene. De kjøres på nytt med NTC og egen prisprofil når forbruk og produksjon for
+> nabolandene i 2022 og 2024 er hentet.
 
 `python verktoy/scenarioer.py --vaeraar` kjører hvert scenario over de 29 værårene 1991–2019 i FRAM (`inndata.vaeraar`),
 med normal fylling ved årets start. Tilsig, vind og forbruk er fra samme værår, så været henger sammen:
@@ -298,24 +300,46 @@ forbruk er flatt over året.
 
 | Utbygging | Snittpris Norge, forventet | Snittpris Norge, på plass | Nettoeksport, forventet / på plass (TWh) |
 |---|---|---|---|
-| Ingen | 63 | 63 | 21 |
-| +10 TWh vind | 57 | 51 | 25 / 31 |
-| +20 TWh vind | 51 | 38 | 29 / 41 |
-| +40 TWh vind | 39 | 13 | 35 / 56 |
-| +20 TWh forbruk (industri) | 73 | 84 | 14 / 0 |
-| +20 TWh vind og +20 TWh forbruk | 63 | 63 | 21 / 21 |
-| +1400 MW kabel NO2–DE | 66 | 68 (NO2 73) | 19 / 20 |
+| Ingen | 55 | 55 | 19 |
+| +10 TWh vind | 48 | 41 | 23 / 29 |
+| +20 TWh vind | 40 | 26 (NO4 15) | 27 / 38 |
+| +40 TWh vind | 27 | 4 | 33 / 48 |
+| +20 TWh forbruk (industri) | 69 | 86 (NO4 101) | 12 / 1 |
+| +20 TWh vind og +20 TWh forbruk | 55 | 55 | 20 / 20 |
+| +1400 MW kabel NO2–DE | 60 | 63 (NO2 75) | 17 / 18 |
 
-- **Forventningen alene gir omtrent halvparten av virkningen** for 10–20 TWh vind: 20 TWh ventet vind gir 20 % lavere
-  pris før en eneste ny turbin er på plass. Det er omtrent like mye som å vente at prisene på kontinentet faller med
-  40 % (lav forventning, ×0,6, gir 50).
-- Produsentene bruker mer vann nå når de venter ny vind (vannkraften øker fra 140 til 147 TWh med 20 TWh ventet
-  vind), eksporterer mer og går inn i neste år med tommere magasiner (50 mot 59 % ved nyttår).
-- Ventet nytt forbruk virker motsatt: 20 TWh ventet industri gir 16 % høyere pris nå, og vannet spares.
-- Vind og forbruk som veier hverandre opp, gir nesten ingen endring.
-- En ny kabel til Tyskland trekker prisen opp i Norge, mest i NO2; forventningen alene gir ca. halvparten.
-- Med 40 TWh ny vind på plass og dagens kabler blir det store overskudd, og prisen faller mot 13 EUR/MWh. Da må
-  eksporten gjennom kablene, og nabolandenes prisfunksjon (β) bestemmer hvor mye prisen faller.
+NTC time for time (før: FRAM-kapasitet, se under).
+
+- **Forventningen alene gir omtrent halvparten av virkningen** for 10–20 TWh vind: 20 TWh ventet vind gir 29 % lavere
+  pris før en eneste ny turbin er på plass. Det er mer enn å vente at prisene på kontinentet faller med 40 % (lav
+  forventning, ×0,6, gir 43).
+- Produsentene bruker mer vann nå når de venter ny vind (vannkraften øker fra 138 til 145 TWh med 20 TWh ventet
+  vind), eksporterer mer og går inn i neste år med tommere magasiner (52 mot 61 % ved nyttår).
+- Ventet nytt forbruk virker motsatt: 20 TWh ventet industri gir 24 % høyere pris nå, og vannet spares.
+- Vind og forbruk som veier hverandre opp, gir nesten ingen endring i snitt, men flytter prisen mellom områdene.
+- En ny kabel til Tyskland trekker prisen opp i Norge, mest i NO2; forventningen alene gir ca. 60 %.
+- **Med NTC slår utbyggingen hardere ut enn med FRAM-kapasitet**, særlig i nord: 30 % av den nye vinden kommer i NO4,
+  og den kommer ikke sørover. 20 TWh ny vind på plass gir 26 mot 38, og NO4 faller til 15. 20 TWh ny industri på
+  plass gir NO4 101 (høyere enn NO2) fordi 8 TWh av den er i NO4. Med 40 TWh ny vind på plass faller prisen mot
+  4 EUR/MWh: overskuddet kommer ikke ut.
+
+**Nett nord–sør** (`NETT_NORD_SOR`: +1000 MW NO4–NO3 og NO3–NO1, +500 MW NO3–NO5, begge veier), normal, NTC:
+
+| | Norge | NO1 | NO2 | NO3 | NO4 | NO5 |
+|---|---|---|---|---|---|---|
+| Ingen | 55 | 56 | 63 | 52 | 48 | 55 |
+| Nett på plass | 55 | 54 | 60 | 53 | 52 | 53 |
+| +20 TWh vind på plass | 26 | 28 | 31 | 23 | 15 | 28 |
+| +20 TWh vind og nett på plass | 25 | 25 | 26 | 24 | 23 | 25 |
+
+- **Nettet flytter prisen mellom områdene, ikke snittet:** med ny vind løfter det NO4 fra 15 til 23 og senker NO2 fra
+  31 til 26. Snittet i Norge endres med under 1 EUR/MWh.
+- **Ventet nett gir ingen virkning:** vannverdiene regnes med ett samlet magasin for hele systemet (systemSDP), og der
+  finnes ikke nettet mellom områdene. Forventningen om et sterkere nett kommer derfor ikke med; bare forventninger
+  som endrer energibalansen (vind, forbruk, kabler til utlandet) gjør det.
+
+Med FRAM-kapasitet (som før): ingen 63; +20 TWh vind 51 forventet / 38 på plass; +40 TWh vind 39 / 13; +20 TWh
+forbruk 73 / 84; kabel 66 / 68.
 
 ### Over værårene
 
@@ -352,12 +376,13 @@ forbruk og kontinentpriser fra samme værår). Snittpris i Norge (EUR/MWh):
   brenselspriser og flyt mellom nabolandene er ikke med. GB følger NL fordi GB mangler i ENTSO-E etter 2020.
 - I `--vaeraar` simuleres hvert værår for seg fra normal fylling; `--rekke` tar med tørt år etter tørt år, men bare i
   den historiske rekkefølgen 1991–2019.
-- Forskjellen mellom nord og sør er liten med FRAM-kapasitet. Ett år (2023), NO2 − NO4 (EUR/MWh):
+- Forskjellen mellom nord og sør er for liten, også med NTC (standard fra desember 2026; før var det FRAM-kapasitet).
+  Ett år (2023), NO2 − NO4 (EUR/MWh):
 
   | | Krise | Normal | Lav |
   |---|---|---|---|
-  | FRAM-kapasitet (standard) | 17 | 6 | 2 |
-  | NTC time for time (2023) | 30 | 15 | 6 |
+  | FRAM-kapasitet (`--fram`) | 17 | 6 | 2 |
+  | NTC time for time (2023, standard) | 30 | 15 | 6 |
   | Snittpris Norge, FRAM / NTC | 178 / 164 | 63 / 55 | 25 / 22 |
 
   Faktisk i 2023 var forskjellen 49 ved en systempris på 59 (se [kapasitet_ntc.md](kapasitet_ntc.md)). NTC gir to til
@@ -368,6 +393,7 @@ forbruk og kontinentpriser fra samme værår). Snittpris i Norge (EUR/MWh):
   fra måned til måned er grunnlagsårets i alle scenarioene.
 - Utbyggingen ventes fullt ut i alle årene etter (ingen gradvis innfasing eller usikkerhet om den blir noe av). Ny
   vind har samme timeprofil som områdets vind i dag. Nye kabler kan bare legges på forbindelser som finnes.
+  Ventet nett mellom områdene påvirker ikke vannverdiene (ett samlet magasin i systemSDP).
 - Ventet utbygging endrer ikke prisene på kontinentet; mye ny eksport fra Norge senker dem bare gjennom β.
 - Grunnlaget er ENTSO-E (forbruk, produksjon, utveksling, priser), NVE (FRAM) og SSB. Scenarioresultatene ligger i
   `data/resultater/` og kan deles med kildehenvisning. Valideringen sammenligner med nordiske priser som opprinnelig

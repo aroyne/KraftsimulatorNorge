@@ -132,7 +132,7 @@ flowchart LR
 
 Høyere forventet pris → mer vann spares → høyere pris nå. Forventningen alene flytter prisen i Norge med ±20–25 %.
 Brukerens utbygging kan være på plass (inndata) eller bare ventet: da regnes vannverdiene med det utbygde systemet i
-årene etter (stiplet pil), og 20 TWh ventet vind trekker prisen ned ca. 19 % før noe er bygget.
+årene etter (stiplet pil), og 20 TWh ventet vind trekker prisen ned ca. 29 % før noe er bygget (NTC, normal).
 Hvert scenario kan kjøres over værårene 1991–2019 (`--vaeraar`): tilsig, vind og forbruk fra samme værår i FRAM, slik
 at spredningen mellom tørre, kalde og vindstille år og våte, milde og vindfulle år kommer med. Prisene på
 kontinentet følger samme værår (residuallasten i nabolandene); vannverdiene regnes med kontinentprisene fra
@@ -144,7 +144,7 @@ hvert værår (døgnsvingningen kalibrert mot referanseåret).
 |---|---|---|---|
 | Scenario | (historisk år) | krise, normal, lav | `scenario.kjor(d, navn)`, `verktoy/scenarioer.py` |
 | Område | NO1–NO5 | + SE1–SE4 (`--sverige`) | `inndata.lag(med_sverige=)` |
-| Linjekapasitet | FRAM (nominell) | NTC time for time (`--ntc`) | `inndata.lag(kapasitet=)` |
+| Linjekapasitet | validering: FRAM (nominell); scenarioer: NTC time for time fra grunnlagsåret | validering: NTC (`--ntc`); scenarioer: FRAM (`--fram`) | `inndata.lag(kapasitet=)`, `scenario.KAPASITET` |
 | Vannverdier | regelen | SDP per område (`--sdp`), systemSDP (`--system`, `--system2`) | `sonemodell`, `vannverdi`, `systemsdp` |
 | Forventet pris i regelen | regionens pris | områdets egen (`--egen`), hele systemets | `simuler_iterativt(forventning_fra=)` |
 | Bud fra regulert vannkraft | budkurve, 5 trinn, spredning 0,5 | én vannverdi (`--ettbud`) | `simuler(budtrinn=, budspredning=)` |
