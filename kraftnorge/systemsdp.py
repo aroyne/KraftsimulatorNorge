@@ -25,7 +25,8 @@ like sannsynlige tilsigsscenarier, baklengs over året, gjentatt til kurvene er 
 
 Forenklinger:
   - Flaskehalser inne i systemet er ikke med i SDP-en (de er med i timemodellen).
-  - Bare tilsiget varierer mellom værårene. Forbruk, vind og kontinentale priser er årets.
+  - Som standard varierer bare tilsiget mellom værårene; forbruk, vind og kontinentale priser er årets.
+    Med vaer= kan de også følge værået (se beregn og scenario.kjor_vaeraar).
   - Snømagasinet er ikke en del av tilstanden (bare tilsigsklassen).
 
 I sonemodellen brukes systemets vannverdi for hvert område, justert for om området er fullere eller
@@ -101,9 +102,12 @@ def verdikurver(d, ureg_uke, E_grid, beta, n_lam=300, prisfaktor=1.0):
     return W, LAM
 
 
-def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfylling=None, logg=False):
+def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfylling=None, vaer=None, logg=False):
     """Vannverdikurver for systemet. Returnerer dict med S, VV (52 × n_K × n_S), klasse (52), og
     forventet systempris per uke og klasse (for kontroll).
+    vaer: dict værår → inndata for det året (f.eks. kontinentpriser, vind og forbruk fra værået). Da regnes
+    verdikurven for hvert tilsigsscenario med været fra samme år, og vannverdien i en tilsigsklasse får med
+    at tørre år også pleier å være dyre på kontinentet. Mangler et år, brukes d.
     neste_aar: prisnivået på kontinentet i årene etter, i forhold til dette (1: syklisk). «nabo»: nabolandenes
     pris de siste 8 ukene delt på de første 8 (2022: 1,6–1,9, 2023: 0,75–0,8; se notater/systemsdp.md)."""
     O = d.omraader
@@ -111,6 +115,7 @@ def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfyll
         p = d.nabopriser.mean(axis=1)
         neste_aar = float(p.iloc[-8 * 168:].mean() / p.iloc[:8 * 168].mean())
     scen = tilsigsscenarier()
+    scenaar = list(range(1991, 2021))  # samme år som tilsigsscenarier()
     reg = sum(scen[o]["reg"] for o in O)  # (år × 52), MWh
     ureg = sum(scen[o]["ureg"] for o in O)
     Y = reg.shape[0]
@@ -120,7 +125,8 @@ def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfyll
     E_grid = np.linspace(0.0, Emaks, n_E)
 
     def kurver(faktor):
-        return np.stack([verdikurver(d, ureg[y], E_grid, beta, prisfaktor=faktor)[0] for y in range(Y)])
+        return np.stack([verdikurver((vaer or {}).get(scenaar[y], d), ureg[y], E_grid, beta, prisfaktor=faktor)[0]
+                         for y in range(Y)])
 
     R_aaret = kurver(1.0)
     R_neste = R_aaret if neste_aar == 1.0 else kurver(neste_aar)

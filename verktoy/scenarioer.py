@@ -13,6 +13,7 @@ I tillegg:  --forventning   kjør hvert prisnivå med alle tre forventningene (3
                             og prisene på kontinentet følger også værået (kraftnorge/kontinent.py)
                             --bare-tilsig   sammen med --vaeraar: bare tilsiget varierer (1991–2020)
                             --fast-kontinent  sammen med --vaeraar: kontinentprisene følger ikke været
+                            --sdp-vaer=kontinent|alt  vannverdiene ser kontinentpriser (og vind og forbruk) per værår
 """
 
 import sys
@@ -31,6 +32,7 @@ ALLE = "--forventning" in sys.argv
 VAERAAR = "--vaeraar" in sys.argv
 BARE_TILSIG = "--bare-tilsig" in sys.argv
 FAST_KONTINENT = "--fast-kontinent" in sys.argv
+SDP_VAER = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--sdp-vaer=")), None)
 PERIODE = "1991–2020" if BARE_TILSIG else "1991–2019"
 UT = DATA / "privat" / "scenarioer"
 FARGE = {"krise": "#c0392b", "normal": "#2a6f97", "lav": "#3a9d5d"}
@@ -46,7 +48,7 @@ def vaeraar(d):
     for navn in scenario.SCENARIOER:
         print(f"{navn}: værårene {PERIODE} …", flush=True)
         tab, uke = scenario.kjor_vaeraar(d, navn, vind=not BARE_TILSIG, forbruk=not BARE_TILSIG,
-                                            kontinent=not FAST_KONTINENT)
+                                            kontinent=not FAST_KONTINENT, sdp_vaer=SDP_VAER)
         tab.to_csv(UT / f"vaeraar_{navn}_{AAR}.csv", float_format="%.1f")
         alle[navn], uker[navn] = tab, uke
     # Sammendrag: median og 10–90 % over værårene

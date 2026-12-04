@@ -116,9 +116,26 @@ def _ett_vaeraar(aar):
     return aar, rad, no.resample("W").mean()
 
 
-def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, kontinent=True, logg=False):
+def vaer_for_sdp(ds, hva="kontinent"):
+    """Været per tilsigsscenario i SDP-en (systemsdp.beregn(vaer=...)): dict år → inndata.
+    hva: «kontinent» (bare nabolandenes priser følger værået) eller «alt» (også vind og forbruk i Norden).
+    2020 har ikke vind i FRAM og får normalpriser (og bare forbruk ved «alt»)."""
+    from kraftnorge import inndata, kontinent
+    ut = {}
+    for a in range(1991, 2021):
+        med_vind = a <= 2019
+        dv = inndata.vaeraar(ds, a, vind=med_vind and hva == "alt", forbruk=hva == "alt") if hva == "alt" else copy(ds)
+        dv.nabopriser = kontinent.vaerpriser(ds, a) if med_vind else kontinent.normalpriser(ds)
+        ut[a] = dv
+    return ut
+
+
+def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, kontinent=True,
+                 sdp_vaer=None, logg=False):
     """Ett scenario over mange værår (tilsig, og som standard vind og forbruk, fra FRAM; normal startfylling).
     kontinent=True: nabolandenes priser følger også været (kraftnorge/kontinent.py; krever vind).
+    sdp_vaer: None (vannverdier med normalvær utenom tilsiget), «kontinent» eller «alt»: hvert tilsigsscenario i
+    SDP-en har også kontinentpriser (og vind og forbruk) fra samme værår (vaer_for_sdp).
     Vannverdiene regnes én gang. aar: standard 1991–2019 (vind mangler for 2020), 1991–2020 med bare tilsig.
     Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
     aar = aar or range(1991, 2020 if vind else 2021)
@@ -131,7 +148,8 @@ def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbru
         ds_vv.nabopriser = kont.normalpriser(ds)
     else:
         ds_vv = ds
-    tab = systemsdp.beregn(ds_vv, beta=beta, neste_aar=neste_aar)
+    vaer_sdp = vaer_for_sdp(ds, sdp_vaer) if sdp_vaer else None
+    tab = systemsdp.beregn(ds_vv, beta=beta, neste_aar=neste_aar, vaer=vaer_sdp)
     arbeidere = arbeidere or max(1, (os.cpu_count() or 2) - 1)
     rader, uker = {}, {}
     with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, {"vind": vind, "forbruk": forbruk, "kontinent": kontinent})) as ex:
