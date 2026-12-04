@@ -41,6 +41,12 @@ import pandas as pd
 from kraftnorge.vannverdi import UKER, klasser, minstefylling, tilsigsscenarier
 
 PRISTAK = 4000.0
+# Myk nedre grense på magasinet: vann under grensen (kvantil av NVEs historiske fylling per uke, 0 = laveste) koster
+# MYK_STRAFF × prisnivået (snittet av nabolandenes pris) per MWh i SDP-en. None eller 0: ingen straff.
+# Standard: halvparten av laveste historiske fylling, straff 1 (demper tørre år; se notater/systemsdp.md).
+MYK_KVANTIL = 0.0
+MYK_SKALA = 0.5  # grensen er MYK_SKALA × kvantilen (0,5: halvparten av laveste historiske fylling)
+MYK_STRAFF = 1.0
 
 
 def _uke(w, n):
@@ -103,7 +109,7 @@ def verdikurver(d, ureg_uke, E_grid, beta, n_lam=300, prisfaktor=1.0):
 
 
 def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfylling=None, vaer=None,
-           d_neste=None, vaer_neste=None, logg=False):
+           d_neste=None, vaer_neste=None, myk=None, logg=False):
     """Vannverdikurver for systemet. Returnerer dict med S, VV (52 × n_K × n_S), klasse (52), og
     forventet systempris per uke og klasse (for kontroll).
     vaer: dict værår → inndata for det året (f.eks. kontinentpriser, vind og forbruk fra værået). Da regnes
@@ -112,7 +118,9 @@ def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfyll
     d_neste, vaer_neste: systemet i årene etter (f.eks. med ventet utbygging, se kraftnorge/utbygging.py). Standard:
     samme som i år. Magasin og turbiner må være de samme som i d.
     neste_aar: prisnivået på kontinentet i årene etter, i forhold til dette (1: syklisk). «nabo»: nabolandenes
-    pris de siste 8 ukene delt på de første 8 (2022: 1,6–1,9, 2023: 0,75–0,8; se notater/systemsdp.md)."""
+    pris de siste 8 ukene delt på de første 8 (2022: 1,6–1,9, 2023: 0,75–0,8; se notater/systemsdp.md).
+    minfylling: kvantil av NVEs historiske fylling per uke som hard nedre grense (produksjon under den er ikke lov).
+    myk: straff (× prisnivået, EUR/MWh) for vann under grensen MYK_KVANTIL i stedet; standard MYK_STRAFF."""
     O = d.omraader
     if neste_aar == "nabo":
         p = d.nabopriser.mean(axis=1)
@@ -142,13 +150,20 @@ def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfyll
         print(f"  systemSDP: {len(O)} områder, magasin {Smaks / 1e6:.1f} TWh, tilsig {reg.sum() / Y / 1e6:.0f} + "
               f"{ureg.sum() / Y / 1e6:.0f} TWh/år (regulert + uregulert)", flush=True)
 
-    smin = None
-    if minfylling is not None:
-        mf = minstefylling(minfylling, utenom=d.tid[0].year)
+    smin = straff = None
+    myk = MYK_STRAFF if myk is None else myk
+    if minfylling is not None or myk:
+        mf = minstefylling(MYK_KVANTIL if minfylling is None else minfylling, utenom=d.tid[0].year)
         smin = (mf[O] * d.magasin[O].values).sum(axis=1).values
+    if minfylling is None and myk:
+        smin = MYK_SKALA * smin
+        straff = myk * float(d.nabopriser.values.mean())
+        if logg:
+            print(f"  myk nedre grense: {straff:.0f} EUR/MWh under {100 * smin.min() / Smaks:.0f}–"
+                  f"{100 * smin.max() / Smaks:.0f} % fylling", flush=True)
 
     K, grenser = klasser(reg, n_K=n_K)
-    VV = _baklengs(R_aaret, R_neste, reg, K, S, E_grid, Smaks, n_K, sykler, smin)
+    VV = _baklengs(R_aaret, R_neste, reg, K, S, E_grid, Smaks, n_K, sykler, smin, straff)
 
     tab = {"S": S, "VV": np.maximum(VV, 0.0), "omraader": list(O), "grenser": grenser}
     return med_klasse(tab, d)
@@ -164,8 +179,9 @@ def med_klasse(tab, d):
     return {**tab, "klasse": np.roll(Ka[0], 1)}
 
 
-def _baklengs(R_aaret, R_neste, reg, K, S, E_grid, Smaks, n_K, sykler, smin=None):
+def _baklengs(R_aaret, R_neste, reg, K, S, E_grid, Smaks, n_K, sykler, smin=None, straff=None):
     """Baklengs SDP over året for ett magasin, gjentatt til kurvene er sykliske. R: (år × 52 × n_E) verdikurver.
+    smin (52): nedre grense, hard (straff=None) eller myk (straff EUR/MWh for vann under den).
     Returnerer VV (52 × n_K × n_S)."""
     n_S = len(S)
     V = np.zeros((n_K, n_S))
@@ -180,10 +196,12 @@ def _baklengs(R_aaret, R_neste, reg, K, S, E_grid, Smaks, n_K, sykler, smin=None
                 for y in aar:
                     tilgj = S + reg[y, w]
                     E = np.minimum(E_grid[None, :], tilgj[:, None])
-                    if smin is not None:
+                    if smin is not None and straff is None:
                         E = np.minimum(E, np.maximum(tilgj - smin[w], 0.0)[:, None])
                     slutt = np.minimum(tilgj[:, None] - E, Smaks)
                     verdi = np.interp(E, E_grid, R[y, w]) + np.interp(slutt, S, V[K[y, w]])
+                    if straff is not None:
+                        verdi = verdi - straff * np.maximum(smin[w] - slutt, 0.0)
                     Vny[i] += verdi.max(axis=1)
                     VV[w, i] += dV[K[y, w]]
                 Vny[i] /= len(aar)

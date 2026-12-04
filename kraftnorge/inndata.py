@@ -68,13 +68,47 @@ def linjekapasitet(d):
     return d.kap_fram_t.values, d.kap_tilbake_t.values
 
 
-def ntc_entsoe(aar, tid, linjer):
-    """Handelskapasitet gitt til day-ahead-markedet (MW per time) fra data/entsoe/<år>/ntc.csv
-    (hent_entsoe.py --bare ntc). Mangler en linje eller time, brukes FRAM-kapasiteten.
-    Returnerer (fram, tilbake) som DataFrames (tid × linje), og en liste over linjer uten NTC."""
+# År som inngår i snittet med kapasitet="ntc-snitt"
+NTC_AAR = [2019, 2020, 2021, 2022, 2023, 2024]
+# Kabler som var i oppstart (lav kapasitet mens de ble prøvd ut) teller i snittet først fra dette året
+NTC_FULL_DRIFT = {"NO2→DE-LU": 2022, "DE-LU→NO2": 2022, "NO2→GB": 2022, "GB→NO2": 2022}  # NordLink, NSL
+
+
+def _ntc_aar(aar, tid):
+    """NTC for ett år, lagt på tid etter posisjon i året (time nr. i, fra 1. januar)."""
     ntc = pd.read_csv(DATA / "entsoe" / str(aar) / "ntc.csv", index_col=0)
     ntc.index = pd.to_datetime(ntc.index, utc=True).tz_convert(tid.tz)
-    ntc = ntc.reindex(tid)
+    ntc = ntc[~ntc.index.duplicated()].reindex(_tidsakse(aar))
+    v = ntc.values[np.minimum(np.arange(len(tid)), len(ntc) - 1)]
+    return pd.DataFrame(v, index=tid, columns=ntc.columns)
+
+
+def ntc_snitt(tid, aar=None):
+    """Snittet av NTC over flere år for hver time i året (standard NTC_AAR). Timer uten data et år (f.eks. før en kabel
+    var i drift, eller før NTC_FULL_DRIFT) teller ikke med. Vedlikehold og begrensninger som går igjen fra år til år, beholdes; et utfall
+    i ett bestemt år jevnes ut."""
+    aar = aar or NTC_AAR
+    alle = [_ntc_aar(a, tid) for a in aar]
+    for a, x in zip(aar, alle):
+        for k, fra in NTC_FULL_DRIFT.items():
+            if a < fra and k in x:
+                x[k] = np.nan
+    kol = sorted(set().union(*(x.columns for x in alle)), key=str)
+    return pd.DataFrame(np.nanmean(np.stack([x.reindex(columns=kol).values for x in alle]), axis=0),
+                        index=tid, columns=kol)
+
+
+def ntc_entsoe(aar, tid, linjer, snitt=False):
+    """Handelskapasitet gitt til day-ahead-markedet (MW per time) fra data/entsoe/<år>/ntc.csv
+    (hent_entsoe.py --bare ntc). Mangler en linje eller time, brukes FRAM-kapasiteten.
+    snitt=True: snittet over NTC_AAR for hver time i året (ntc_snitt) i stedet for året selv.
+    Returnerer (fram, tilbake) som DataFrames (tid × linje), og en liste over linjer uten NTC."""
+    if snitt:
+        ntc = ntc_snitt(tid)
+    else:
+        ntc = pd.read_csv(DATA / "entsoe" / str(aar) / "ntc.csv", index_col=0)
+        ntc.index = pd.to_datetime(ntc.index, utc=True).tz_convert(tid.tz)
+        ntc = ntc.reindex(tid)
     fram, tilbake, mangler = {}, {}, []
     for k, r in linjer.iterrows():
         for ut, navn, kap in [(fram, f"{r['fra']}→{r['til']}", r["kap_fram"]),
@@ -526,8 +560,9 @@ def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True):
 
 def lag(aar=2023, med_sverige=False, kapasitet="fram", maalfylling="median", kilde=None):
     """Inndata for ett år. med_sverige: SE1–SE4 er egne områder i modellen (ellers naboland med pris).
-    kapasitet: «fram» (FRAM-kapasiteten hele året, som i scenarioer) eller «ntc» (handelskapasiteten som
-    faktisk ble gitt til markedet, time for time, fra ENTSO-E; for å gjenskape historiske år).
+    kapasitet: «fram» (FRAM-kapasiteten hele året), «ntc» (handelskapasiteten som faktisk ble gitt til markedet,
+    time for time, fra ENTSO-E; for å gjenskape historiske år) eller «ntc-snitt» (snittet av NTC over NTC_AAR for
+    hver time i året; for scenarioer).
     maalfylling: fyllingen regelen trekker mot (feltet normal). «median» (historisk median per uke) eller «betinget» (forventet
     fylling gitt startfyllingen: avviket ved start avtar gradvis, se vannkraft.betinget_normal).
     kilde: grunnlaget for priser, produksjon, forbruk og utveksling: «entsoe» (standard, KILDE; kan publiseres med
@@ -600,8 +635,8 @@ def lag(aar=2023, med_sverige=False, kapasitet="fram", maalfylling="median", kil
         fylling0, normal = pd.concat([fylling0.rename(None), se["fylling0"].rename(None)]), pd.concat([normal, se["normal"]], axis=1)
         info.update(se["info"])
     kf = kt = None
-    if kapasitet == "ntc":
-        kf, kt, mangler = ntc_entsoe(aar, tid, linjer)
+    if kapasitet in ("ntc", "ntc-snitt"):
+        kf, kt, mangler = ntc_entsoe(aar, tid, linjer, snitt=kapasitet == "ntc-snitt")
         info["ntc_mangler"] = mangler
         if mangler:
             print(f"NTC mangler for {', '.join(mangler)}: bruker FRAM-kapasiteten")

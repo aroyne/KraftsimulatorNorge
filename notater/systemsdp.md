@@ -142,6 +142,40 @@ og prisene falt mot null i nord. Det får ikke modellen fram når magasinene all
   blir altfor billig (NO2 55 mot 79), og nettoeksporten blir 24 TWh. Prisankeret i Sverige gjør da jobben for nord, men
   sør får for lave vannverdier.
 
+### Myk nedre grense (desember 2026)
+
+> Kode: `systemsdp.beregn(myk=...)`, `MYK_STRAFF`, `MYK_SKALA`, `MYK_KVANTIL`; `valider_2023.py --myk=X --myk-skala=Y`.
+
+I stedet for en hard grense trekker SDP-en fra `straff × prisnivået` (snittet av nabolandenes pris) per MWh som
+systemmagasinet ligger under grensen ved slutten av uka. Grensen er `MYK_SKALA` × laveste historiske fylling per uke
+(NVE, summert over områdene: 16–17 % om våren, 57–64 % om høsten). Med Sverige, systemSDP, NTC og sentrert budkurve,
+snitt avvik i månedspris (EUR/MWh) / fylling (%-poeng) over områdene:
+
+| Variant | 2023 | Pris Norge 2023 (faktisk 56) | 2022 | Pris Norge 2022 (faktisk 133) |
+|---|---|---|---|---|
+| Ingen grense (`--myk=0`) | 18,3 / 6,6 | 57 | 48,6 / 7,5 | 115 |
+| Full grense, straff 0,05–2 | 21,8–23,2 / 4,7–5,0 | 67–70 | 53,0–55,8 / 9,1–10,2 | 143–148 |
+| **Grense × 0,5, straff 0,25–1 (standard: 1)** | 19,5–19,7 / 5,7–5,8 | 61–62 | 47,4 / 7,2 | 125 |
+| Grense × 0,3, straff 1 | 19,0 / 6,1 | 60 | 47,6 / 7,3 | 120 |
+
+- **Full grense virker som en hard grense**, uansett straff (selv 0,05 × prisnivået): den binder om høsten i vanlige år
+  og løfter prisen 10–14 EUR/MWh for mye.
+- **Med lavere grense er nettoeffekten liten:** 2022 blir litt bedre (pris og fylling), 2023 litt verre i pris og
+  bedre i fylling. Hvor høy grensen er, betyr mer enn hvor stor straffen er.
+- **I scenarioene demper den de tørre årene** (grense × 0,5, straff 1, NTC 2023, over værårene 1991–2019):
+
+  | | Median | 1996 | 2010 | Standardavvik |
+  |---|---|---|---|---|
+  | Normal, uten grense | 56 | 100 | 94 | 13,8 |
+  | Normal, grense × 0,5 | 60 | 95 | 85 | 12,2 |
+  | Lav, uten grense | 22 | 86 | 89 | 17,8 |
+  | Lav, grense × 0,5 | 24 | 62 | 59 | 10,8 |
+
+  Produsentene sparer litt mer vann i vanlige år (medianen +2–4), og de tørreste årene blir mye billigere i lav. Med
+  grense × 0,3 er virkningen liten (lav 1996 / 2010: 81 / 82).
+- **Standard fra desember 2026** (`MYK_STRAFF = 1`, `MYK_SKALA = 0,5`), også i valideringen med `--system`
+  (`--myk=0` slår den av).
+
 ## Vurdering
 
 SystemSDP-en gjør det den skulle: prisnivået kommer fra at tilsiget må brukes, og ikke fra et startgjett. Det er

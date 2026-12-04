@@ -44,9 +44,10 @@ ERSTATNING = {"GB": "NL"}  # mangler i ENTSO-E-filen
 # hele døgnet: relativt jevnere, få negative timer), normal: 2023, lav: 2024 (mest sol: dyp dal midt på dagen, flere
 # negative timer). False: grunnlagsårets profil for alle.
 PROFIL_PER_SCENARIO = True
-# Linjekapasitet i scenarioene: «ntc» (handelskapasiteten time for time fra grunnlagsåret, ENTSO-E; gir to til tre ganger
-# så stor forskjell mellom nord og sør som FRAM, nærmere det faktiske) eller «fram» (FRAM-kapasiteten hele året).
-KAPASITET = "ntc"
+# Linjekapasitet i scenarioene: «ntc-snitt» (handelskapasiteten fra ENTSO-E, snittet over 2019–2024 for hver time i året;
+# gir to til tre ganger så stor forskjell mellom nord og sør som FRAM, nærmere det faktiske), «ntc» (grunnlagsårets
+# NTC time for time) eller «fram» (FRAM-kapasiteten hele året).
+KAPASITET = "ntc-snitt"
 
 
 def prisnivaa(d, priser=None):

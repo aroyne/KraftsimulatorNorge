@@ -37,6 +37,8 @@ SVERIGE = "--sverige" in sys.argv
 NTC = "--ntc" in sys.argv
 SYSTEM = "--system" in sys.argv
 SYSTEM2 = "--system2" in sys.argv
+MYK = next((float(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--myk=")), None)  # myk nedre grense i systemSDP
+MYK_SKALA = next((float(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--myk-skala=")), None)
 EGEN = "--egen" in sys.argv
 ETTBUD = "--ettbud" in sys.argv
 BETINGET = "--betinget" in sys.argv
@@ -45,7 +47,7 @@ BUD = {"budtrinn": 1} if ETTBUD else {}
 if USENTRERT:
     BUD["budsentrering"] = 1.0
 UT = DATA / "privat" / (f"validering_{AAR}" + ("_sverige" if SVERIGE else "") + ("_sdp" if SDP else "")
-                        + ("_system" if SYSTEM else "") + ("_system2" if SYSTEM2 else "") + ("_ntc" if NTC else "") + ("_egen" if EGEN else "") + ("_ettbud" if ETTBUD else "") + ("_betinget" if BETINGET else "") + ("_usentrert" if USENTRERT else ""))
+                        + ("_system" if SYSTEM else "") + ("_system2" if SYSTEM2 else "") + ("_ntc" if NTC else "") + ("_egen" if EGEN else "") + ("_ettbud" if ETTBUD else "") + ("_betinget" if BETINGET else "") + ("_usentrert" if USENTRERT else "") + (f"_myk{MYK:g}" if MYK is not None else "") + (f"_skala{MYK_SKALA:g}" if MYK_SKALA is not None else ""))
 LAND = {"SE1": "Sverige", "SE2": "Sverige", "SE3": "Sverige", "SE4": "Sverige", "FI": "Finland", "DK1": "Danmark",
         "DK2": "Danmark", "DE-LU": "Tyskland", "NL": "Nederland", "GB": "Storbritannia", "PL": "Polen",
         "LT": "Litauen", "NO1": "Norge", "NO2": "Norge", "NO3": "Norge", "NO4": "Norge", "NO5": "Norge"}
@@ -82,7 +84,9 @@ def main():
     O = d.omraader
     t0 = time.time()
     if SYSTEM or SYSTEM2:
-        tab = systemsdp.beregn2(d, logg=True) if SYSTEM2 else systemsdp.beregn(d, logg=True)
+        if MYK_SKALA is not None:
+            systemsdp.MYK_SKALA = MYK_SKALA
+        tab = systemsdp.beregn2(d, logg=True) if SYSTEM2 else systemsdp.beregn(d, myk=MYK, logg=True)
         r = sm.simuler(d, systemverdi=tab, **BUD)
     else:
         r = sm.simuler_iterativt(d, forventning_fra="egen" if EGEN else "region", logg=True, **BUD)

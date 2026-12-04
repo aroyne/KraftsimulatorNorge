@@ -2,7 +2,7 @@
 Kjører de tre standardscenarioene (krise, normal, lav) og sammenligner prisene i Norge.
 
 Grunnlaget (forbruk, vind, tilsig, magasin) er et referanseår (standard 2023) med NO1–NO5 og SE1–SE4 og
-handelskapasitet (NTC) time for time. Bare prisene på kontinentet og forventningene endres mellom scenarioene.
+handelskapasitet (NTC, snitt 2019–2024). Bare prisene på kontinentet og forventningene endres mellom scenarioene.
 
 Resultatene legges i data/resultater/scenarioer/. Grunnlaget er ENTSO-E, NVE (FRAM) og SSB, så de kan deles med
 kildehenvisning (se KILDER.txt i mappen).
@@ -17,8 +17,9 @@ I tillegg:  --forventning   kjør hvert prisnivå med alle tre forventningene (3
                             --vaeraar (hvert år fra normal fylling; kjør den først). Forventningen (×1,6 / ×0,6)
                             gjelder bare det første året; --hvert-aar gjentar den hvert år
                             --sdp-vaer=kontinent|alt|ingen  hva vannverdiene ser per værår (standard: kontinentpriser)
-            --fram          FRAM-kapasiteten hele året i stedet for handelskapasiteten (NTC) time for time fra
-                            grunnlagsåret, som er standard (scenario.KAPASITET; filnavn med _fram)
+            --fram          FRAM-kapasiteten hele året i stedet for handelskapasiteten (NTC), snittet over 2019–2024
+                            for hver time i året, som er standard (scenario.KAPASITET; filnavn med _fram)
+            --ntc-aar       grunnlagsårets NTC time for time (filnavn med _ntc)
 """
 
 import sys
@@ -35,9 +36,9 @@ from kraftnorge import sonemodell as sm, systemsdp  # noqa: E402
 AAR = int(next((a for a in sys.argv[1:] if a.isdigit()), 2023))
 ALLE = "--forventning" in sys.argv
 VAERAAR = "--vaeraar" in sys.argv
-KAPASITET = "fram" if "--fram" in sys.argv else scenario.KAPASITET
-MERKE = f"{AAR}_fram" if KAPASITET == "fram" else str(AAR)  # i filnavnene
-KAPTEKST = "FRAM-kapasitet" if KAPASITET == "fram" else f"NTC {AAR}"
+KAPASITET = "fram" if "--fram" in sys.argv else "ntc" if "--ntc-aar" in sys.argv else scenario.KAPASITET
+MERKE = str(AAR) if KAPASITET == scenario.KAPASITET else f"{AAR}_{KAPASITET}"  # i filnavnene
+KAPTEKST = {"fram": "FRAM-kapasitet", "ntc": f"NTC {AAR}", "ntc-snitt": "NTC 2019–2024"}[KAPASITET]
 REKKE = "--rekke" in sys.argv
 FORVENTNING = "hvert" if "--hvert-aar" in sys.argv else "første"
 BARE_TILSIG = "--bare-tilsig" in sys.argv

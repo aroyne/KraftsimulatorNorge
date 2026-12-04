@@ -144,7 +144,8 @@ hvert værår (døgnsvingningen kalibrert mot referanseåret).
 |---|---|---|---|
 | Scenario | (historisk år) | krise, normal, lav | `scenario.kjor(d, navn)`, `verktoy/scenarioer.py` |
 | Område | NO1–NO5 | + SE1–SE4 (`--sverige`) | `inndata.lag(med_sverige=)` |
-| Linjekapasitet | validering: FRAM (nominell); scenarioer: NTC time for time fra grunnlagsåret | validering: NTC (`--ntc`); scenarioer: FRAM (`--fram`) | `inndata.lag(kapasitet=)`, `scenario.KAPASITET` |
+| Linjekapasitet | validering: FRAM (nominell); scenarioer: NTC time for time, snitt 2019–2024 | validering: NTC for året (`--ntc`); scenarioer: FRAM (`--fram`), NTC for grunnlagsåret (`--ntc-aar`) | `inndata.lag(kapasitet=)`, `scenario.KAPASITET` |
+| Nedre grense på magasinet (systemSDP) | myk: straff 1 × prisnivået under halvparten av laveste historiske fylling | ingen (`--myk=0`), hard (`minfylling=`) | `systemsdp.MYK_STRAFF`, `MYK_SKALA` |
 | Vannverdier | regelen | SDP per område (`--sdp`), systemSDP (`--system`, `--system2`) | `sonemodell`, `vannverdi`, `systemsdp` |
 | Forventet pris i regelen | regionens pris | områdets egen (`--egen`), hele systemets | `simuler_iterativt(forventning_fra=)` |
 | Bud fra regulert vannkraft | budkurve, 5 trinn, spredning 0,5 | én vannverdi (`--ettbud`) | `simuler(budtrinn=, budspredning=)` |

@@ -1,7 +1,11 @@
 # Standardscenarioer: prisnivå på kontinentet og forventninger
 
 > Desember 2026. Kode: `kraftnorge/scenario.py`, `python verktoy/scenarioer.py [--forventning] [--vaeraar]`.
-> Grunnlag: 2023 (forbruk, vind, tilsig, magasin), NO1–NO5 og SE1–SE4, handelskapasitet (NTC) time for time fra 2023, systemSDP med ett magasin.
+> Grunnlag: 2023 (forbruk, vind, tilsig, magasin), NO1–NO5 og SE1–SE4, handelskapasitet (NTC) time for time, snitt 2019–2024, systemSDP med ett magasin og myk
+> nedre grense på magasinet.
+>
+> **Standarden ble endret 4. desember 2026** (NTC-snitt i stedet for NTC 2023, og myk nedre grense). Tallene i notatet
+> er regnet før endringen og oppdateres når kjøringene er ferdige.
 
 ## Hvorfor
 
@@ -391,16 +395,21 @@ NTC og egen prisprofil per scenario. Med FRAM-kapasitet var tallene 61 / 50 / 38
   brenselspriser og flyt mellom nabolandene er ikke med. GB følger NL fordi GB mangler i ENTSO-E etter 2020.
 - I `--vaeraar` simuleres hvert værår for seg fra normal fylling; `--rekke` tar med tørt år etter tørt år, men bare i
   den historiske rekkefølgen 1991–2019.
-- Forskjellen mellom nord og sør er for liten, også med NTC (standard fra desember 2026; før var det FRAM-kapasitet).
+- Forskjellen mellom nord og sør er for liten, også med NTC (standard fra desember 2026, nå som snitt over 2019–2024;
+  før var det FRAM-kapasitet).
   Ett år (2023), NO2 − NO4 (EUR/MWh):
 
   | | Krise | Normal | Lav |
   |---|---|---|---|
   | FRAM-kapasitet (`--fram`) | 17 | 6 | 2 |
-  | NTC time for time (2023, standard) | 30 | 15 | 6 |
+  | NTC time for time (2023, `--ntc-aar`) | 30 | 15 | 6 |
   | Snittpris Norge, FRAM / NTC | 178 / 164 | 63 / 55 | 25 / 22 |
 
-  Faktisk i 2023 var forskjellen 49 ved en systempris på 59 (se [kapasitet_ntc.md](kapasitet_ntc.md)). NTC gir to til
+  Faktisk i 2023 var forskjellen 49 ved en systempris på 59 (se [kapasitet_ntc.md](kapasitet_ntc.md)).
+  **NTC-snitt 2019–2024** (`kapasitet="ntc-snitt"`, snittet for hver time i året; NordLink og NSL fra 2022): 2023 hadde
+  mer kapasitet sørover fra NO3 enn snittet (NO3→NO1 171 mot 134 MW; 64–104 i 2019–2021), mens kablene til utlandet var
+  omtrent som snittet. Med snittet blir Norge 2–4 EUR/MWh billigere (krise 160, normal 53, lav 21) og NO2 − NO4 litt
+  større (36 / 16 / 6). NTC gir to til
   tre ganger så stor forskjell, men den er fortsatt for liten. Med NTC blir Norge 8–12 % billigere, fordi mindre
   kapasitet sørover holder mer kraft i nord, og SE4 blir dyrere enn SE3. NTC er 2023-kalenderen (vedlikehold og
   begrensninger det året) og følger ikke værårene.
