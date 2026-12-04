@@ -331,6 +331,34 @@ def sverige(aar, tid):
                 magasin=magasin, fylling0=fylling0, normal=normal, info=info)
 
 
+def tilsig_vaeraar(aar):
+    """Daglig tilsig (GWh) per område og type for et værår (1991–2020) fra FRAM, skalert til dagens system."""
+    dag = pd.read_csv(DATA / "vannkraft" / "tilsig_skalert_GWh_per_dag.csv", index_col=0, parse_dates=True)
+    se = DATA / "vannkraft" / "tilsig_sverige_skalert_GWh_per_dag.csv"
+    if se.exists():
+        dag = dag.join(pd.read_csv(se, index_col=0, parse_dates=True))
+    dag = dag.loc[str(aar)]
+    return dag[~((dag.index.month == 2) & (dag.index.day == 29))]  # 365 dager
+
+
+def vaeraar(d, aar, startfylling="normal"):
+    """Kopi av inndata med tilsiget fra et værår (FRAM 1991–2020) i stedet for det historiske året.
+    Alt annet (forbruk, vind, priser, kapasitet) beholdes. startfylling: «normal» (normalfyllingen ved
+    årets start, nøytralt for scenarioer) eller «aaret» (startfyllingen i grunnlaget)."""
+    from copy import copy
+    dag = tilsig_vaeraar(aar)
+    i = np.minimum(d.tid.dayofyear.values, 365) - 1  # dagnummer i værårets 365 dager
+    ny = copy(d)
+    ny.tilsig_reg = pd.DataFrame({o: dag[f"{o}_regulerbart"].values[i] * 1000 / 24 for o in d.omraader}, index=d.tid)
+    ny.tilsig_ureg = pd.DataFrame({o: dag[f"{o}_uregulert"].values[i] * 1000 / 24 for o in d.omraader}, index=d.tid)
+    if startfylling == "normal":
+        ny.fylling0 = d.normal[d.omraader].iloc[0].copy()
+    elif startfylling != "aaret":
+        raise ValueError(f"ukjent startfylling: {startfylling}")
+    ny.info = {**d.info, "vaeraar": aar}
+    return ny
+
+
 def lag(aar=2023, med_sverige=False, kapasitet="fram", maalfylling="median"):
     """Inndata for ett år. med_sverige: SE1–SE4 er egne områder i modellen (ellers naboland med pris).
     kapasitet: «fram» (FRAM-kapasiteten hele året, som i scenarioer) eller «ntc» (handelskapasiteten som

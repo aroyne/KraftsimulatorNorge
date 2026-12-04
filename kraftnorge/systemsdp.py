@@ -136,11 +136,18 @@ def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfyll
     K, grenser = klasser(reg, n_K=n_K)
     VV = _baklengs(R_aaret, R_neste, reg, K, S, E_grid, Smaks, n_K, sykler, smin)
 
-    # Klassene i året som simuleres
+    tab = {"S": S, "VV": np.maximum(VV, 0.0), "omraader": list(O), "grenser": grenser}
+    return med_klasse(tab, d)
+
+
+def med_klasse(tab, d):
+    """Tabellen med tilsigsklassen (tørt/normalt/vått) per uke for året i d. Vannverdiene avhenger ikke av
+    året som simuleres, bare klassene gjør; for flere værår holder det å regne tabellen én gang."""
+    O = tab["omraader"]
     uke = np.minimum((d.tid.dayofyear.values - 1) // 7, UKER - 1)
     aaret = np.bincount(uke, weights=d.tilsig_reg[O].sum(axis=1).values, minlength=UKER)[None, :]
-    Ka, _ = klasser(aaret, grenser)
-    return {"S": S, "VV": np.maximum(VV, 0.0), "klasse": np.roll(Ka[0], 1), "omraader": list(O)}
+    Ka, _ = klasser(aaret, tab["grenser"])
+    return {**tab, "klasse": np.roll(Ka[0], 1)}
 
 
 def _baklengs(R_aaret, R_neste, reg, K, S, E_grid, Smaks, n_K, sykler, smin=None):

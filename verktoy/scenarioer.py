@@ -9,11 +9,13 @@ Energy-Charts (bare internt). Selve prisprofilen for kontinentet er fra ENTSO-E.
 
 Kjør:  python verktoy/scenarioer.py [år]
 I tillegg:  --forventning   kjør hvert prisnivå med alle tre forventningene (3 × 3)
+            --vaeraar       kjør hvert scenario over værårene 1991–2020 (tilsig fra FRAM, normal startfylling)
 """
 
 import sys
 from pathlib import Path
 
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import pandas as pd
 
@@ -23,30 +25,60 @@ from kraftnorge import sonemodell as sm, systemsdp  # noqa: E402
 
 AAR = int(next((a for a in sys.argv[1:] if a.isdigit()), 2023))
 ALLE = "--forventning" in sys.argv
+VAERAAR = "--vaeraar" in sys.argv
 UT = DATA / "privat" / "scenarioer"
 FARGE = {"krise": "#c0392b", "normal": "#2a6f97", "lav": "#3a9d5d"}
 
 
 def nokkeltall(d, r):
-    v = d.forbruk[OMRAADER]
-    no = (r.pris[OMRAADER] * v).sum(axis=1) / v.sum(axis=1)
-    ut_l = d.linjer[(d.linjer["fra"].isin(OMRAADER)) & ~d.linjer["til"].isin(OMRAADER)]
-    eks = sum(r.flyt[f"{a}→{b}"] for a, b in ut_l[["fra", "til"]].values)
-    rad = {"Kontinent (EUR/MWh)": scenario.prisnivaa(d), "Norge (EUR/MWh)": no.mean()}
-    rad.update({f"{o}": r.pris[o].mean() for o in d.omraader})
-    rad.update({"Vinter NO (jan–mar, nov–des)": no[no.index.month.isin([1, 2, 3, 11, 12])].mean(),
-                "Sommer NO (mai–aug)": no[no.index.month.isin([5, 6, 7, 8])].mean(),
-                "Nettoeksport Norge (TWh)": eks.sum() / 1e6,
-                "Fylling Norge 1. okt (%)": 100 * (r.fylling[OMRAADER] * d.magasin[OMRAADER]).sum(axis=1).loc[f"{AAR}-10-01"].mean()
-                / d.magasin[OMRAADER].sum(),
-                "Fylling Norge 31. des (%)": 100 * (r.fylling[OMRAADER].iloc[-1] * d.magasin[OMRAADER]).sum()
-                / d.magasin[OMRAADER].sum()})
-    return rad, no
+    return scenario.nokkeltall(d, r)
+
+
+def vaeraar(d):
+    """Hvert scenario over alle værårene: fordeling av nøkkeltallene og ukesprisene."""
+    alle, uker = {}, {}
+    for navn in scenario.SCENARIOER:
+        print(f"{navn}: 30 værår …", flush=True)
+        tab, uke = scenario.kjor_vaeraar(d, navn)
+        tab.to_csv(UT / f"vaeraar_{navn}_{AAR}.csv", float_format="%.1f")
+        alle[navn], uker[navn] = tab, uke
+    # Sammendrag: median og 10–90 % over værårene
+    kol = ["Norge (EUR/MWh)", "NO2", "NO4", "Vinter Norge (jan–mar, nov–des)", "Sommer Norge (mai–aug)",
+           "Vannkraft Norge (TWh)", "Nettoeksport Norge (TWh)", "Flomtap og avkorting Norge (TWh)",
+           "Laveste fylling Norge (%)", "Fylling Norge 31. des (%)"]
+    sam = {}
+    for navn, tab in alle.items():
+        for k in kol:
+            q = tab[k].quantile([0.1, 0.5, 0.9])
+            sam[(k, navn)] = f"{q[0.5]:.0f} ({q[0.1]:.0f}–{q[0.9]:.0f})"
+    sam = pd.Series(sam).unstack()[list(scenario.SCENARIOER)]
+    sam.to_csv(UT / f"vaeraar_sammendrag_{AAR}.csv")
+    print("\nMedian over værårene 1991–2020 (10–90 % i parentes)")
+    print(sam.loc[kol].to_string())
+    tørr = {n: t["Norge (EUR/MWh)"].idxmax() for n, t in alle.items()}
+    print("\nDyreste værår per scenario:", tørr)
+
+    fig, ax = plt.subplots(figsize=(11, 4.5))
+    for navn, uke in uker.items():
+        q = uke.quantile([0.1, 0.5, 0.9], axis=1).T
+        ax.fill_between(q.index, q[0.1], q[0.9], color=FARGE[navn], alpha=0.2, lw=0)
+        ax.plot(q[0.5], color=FARGE[navn], lw=2, label=f"{navn} (median, 10–90 % av værårene)")
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b"))
+    ax.set_ylabel("Pris Norge, EUR/MWh (ukesnitt)")
+    ax.set_title(f"Tre scenarioer over værårene 1991–2020 (grunnlag {AAR}, NO1–NO5 og SE1–SE4, FRAM-kapasitet)",
+                 loc="left", fontsize=10)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(fontsize=8, frameon=False)
+    fig.tight_layout()
+    fig.savefig(UT / f"vaeraar_{AAR}.png", dpi=130)
+    print(f"\n→ {UT.relative_to(DATA.parent)}/")
 
 
 def main():
     UT.mkdir(parents=True, exist_ok=True)
     d = inndata.lag(AAR, med_sverige=True)
+    if VAERAAR:
+        return vaeraar(d)
     rader, uke = {}, {}
     for navn in scenario.SCENARIOER:
         print(f"{navn}: {scenario.SCENARIOER[navn]['tekst']}", flush=True)

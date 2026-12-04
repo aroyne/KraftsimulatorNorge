@@ -16,14 +16,18 @@ slutten og starten av året var ca. 1,7. Med den forventningen treffer modellen 
 Utbygging i Norge (ny vind, nye kabler) er ikke en del av scenarioene; den skal brukeren kunne velge selv.
 Mye ny utbygging bør på sikt også trekke forventningen ned (ikke laget ennå).
 
-Kjør:  python verktoy/scenarioer.py
+Kjør:  python verktoy/scenarioer.py              # ett værår (grunnlagets tilsig)
+       python verktoy/scenarioer.py --vaeraar    # alle værårene 1991–2020
 """
 
+import os
+from concurrent.futures import ProcessPoolExecutor
 from copy import copy
 
+import numpy as np
 import pandas as pd
 
-from kraftnorge import DATA
+from kraftnorge import DATA, OMRAADER
 
 SCENARIOER = {
     "krise": {"prisnivaa": 200.0, "neste_aar": 1.6,
@@ -69,3 +73,55 @@ def kjor(d, navn, beta=0.02, logg=False):
     ds, neste_aar = anvend(d, navn)
     tab = systemsdp.beregn(ds, beta=beta, neste_aar=neste_aar, logg=logg)
     return ds, sm.simuler(ds, beta=beta, systemverdi=tab)
+
+
+def nokkeltall(d, r):
+    """Nøkkeltall for én kjøring: priser, eksport, fylling. Norge = forbruksvektet NO1–NO5."""
+    v = d.forbruk[OMRAADER]
+    no = (r.pris[OMRAADER] * v).sum(axis=1) / v.sum(axis=1)
+    ut_l = d.linjer[(d.linjer["fra"].isin(OMRAADER)) & ~d.linjer["til"].isin(OMRAADER)]
+    eks = sum(r.flyt[f"{a}→{b}"] for a, b in ut_l[["fra", "til"]].values)
+    M = d.magasin[OMRAADER]
+    fyll = (r.fylling[OMRAADER] * M).sum(axis=1) / M.sum()
+    mnd = no.index.month
+    rad = {"Kontinent (EUR/MWh)": prisnivaa(d), "Norge (EUR/MWh)": no.mean()}
+    rad.update({o: r.pris[o].mean() for o in d.omraader})
+    rad.update({"Vinter Norge (jan–mar, nov–des)": no[np.isin(mnd, [1, 2, 3, 11, 12])].mean(),
+                "Sommer Norge (mai–aug)": no[np.isin(mnd, [5, 6, 7, 8])].mean(),
+                "Vannkraft Norge (TWh)": (r.vann_reg + r.vann_ureg)[OMRAADER].sum().sum() / 1e6,
+                "Nettoeksport Norge (TWh)": eks.sum() / 1e6,
+                "Flomtap og avkorting Norge (TWh)": (r.flomtap[OMRAADER].sum().sum() + r.avkortet[OMRAADER].sum().sum()) / 1e6,
+                "Laveste fylling Norge (%)": 100 * fyll.min(),
+                "Fylling Norge 31. des (%)": 100 * fyll.iloc[-1]})
+    return rad, no
+
+
+_ARBEID = {}
+
+
+def _start(ds, tab, beta):
+    _ARBEID.update(ds=ds, tab=tab, beta=beta)
+
+
+def _ett_vaeraar(aar):
+    from kraftnorge import inndata, sonemodell as sm, systemsdp
+    dv = inndata.vaeraar(_ARBEID["ds"], aar)
+    r = sm.simuler(dv, beta=_ARBEID["beta"], systemverdi=systemsdp.med_klasse(_ARBEID["tab"], dv))
+    rad, no = nokkeltall(dv, r)
+    return aar, rad, no.resample("W").mean()
+
+
+def kjor_vaeraar(d, navn, aar=range(1991, 2021), beta=0.02, arbeidere=None, logg=False):
+    """Ett scenario over mange værår (tilsig fra FRAM, normal startfylling). Vannverdiene regnes én gang.
+    Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
+    from kraftnorge import systemsdp
+    ds, neste_aar = anvend(d, navn)
+    tab = systemsdp.beregn(ds, beta=beta, neste_aar=neste_aar)
+    arbeidere = arbeidere or max(1, (os.cpu_count() or 2) - 1)
+    rader, uker = {}, {}
+    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta)) as ex:
+        for a, rad, uke in ex.map(_ett_vaeraar, list(aar)):
+            rader[a], uker[a] = rad, uke
+            if logg:
+                print(f"  {navn} {a}: Norge {rad['Norge (EUR/MWh)']:.0f} EUR/MWh", flush=True)
+    return pd.DataFrame(rader).T, pd.DataFrame(uker)

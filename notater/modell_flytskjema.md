@@ -123,10 +123,13 @@ flowchart LR
     FORV --> SDP2
     SDP2 --> TIME2["Timemodellen"]
     INN2 --> TIME2
+    VAER["Værår 1991–2020<br/>(tilsig fra FRAM)"] --> TIME2
     TIME2 --> RES2["Priser, produksjon,<br/>eksport, fylling"]
 ```
 
 Høyere forventet pris → mer vann spares → høyere pris nå. Forventningen alene flytter prisen i Norge med ±20–25 %.
+Hvert scenario kan kjøres over værårene 1991–2020 (tilsig fra FRAM, `--vaeraar`) for å vise spredningen mellom tørre
+og våte år.
 
 ## 5. Valg og hvor de ligger i koden
 
