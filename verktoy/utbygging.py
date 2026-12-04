@@ -9,6 +9,7 @@ For hver utbygging kjøres scenarioet (standard: normal) tre ganger:
 Resultatene legges i data/privat/scenarioer/ (grunnlaget bygger på Energy-Charts).
 
 Kjør:  python verktoy/utbygging.py [scenario]
+       python verktoy/utbygging.py [scenario] --vaeraar   # over værårene 1991–2019 (færre utbygginger, ca. 20 min)
 """
 
 import sys
@@ -20,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from kraftnorge import DATA, inndata, scenario, utbygging  # noqa: E402
 
 NAVN = next((a for a in sys.argv[1:] if a in scenario.SCENARIOER), "normal")
+VAERAAR = "--vaeraar" in sys.argv
 UT = DATA / "privat" / "scenarioer"
 FORDELING = {"NO2": 0.5, "NO3": 0.2, "NO4": 0.3}  # ny vind: mest havvind i sør, resten på land i Midt- og Nord-Norge
 
@@ -38,8 +40,42 @@ UTBYGGINGER = {
 }
 
 
+VAERAAR_UTBYGGINGER = ["+20 TWh vind", "+20 TWh forbruk (industri)"]
+
+
+def vaeraar(d):
+    """Ingen, ventet og utbygd over værårene: median, 10–90 % og standardavvik mellom årene."""
+    tab = {("ingen", ""): scenario.kjor_vaeraar(d, NAVN)[0]}
+    print(f"{NAVN}, ingen: median {tab[('ingen', '')]['Norge (EUR/MWh)'].median():.1f}", flush=True)
+    for navn in VAERAAR_UTBYGGINGER:
+        u = UTBYGGINGER[navn]
+        tab[(navn, "forventet")] = scenario.kjor_vaeraar(d, NAVN, forventet=u)[0]
+        tab[(navn, "på plass")] = scenario.kjor_vaeraar(utbygging.bygg(d, **u), NAVN)[0]
+        print(f"{navn}: forventet {tab[(navn, 'forventet')]['Norge (EUR/MWh)'].median():.1f}, "
+              f"på plass {tab[(navn, 'på plass')]['Norge (EUR/MWh)'].median():.1f}", flush=True)
+    alle = pd.concat(tab, names=["utbygging", "variant", "værår"])
+    alle.to_csv(UT / f"utbygging_vaeraar_{NAVN}_2023.csv", float_format="%.1f")
+    rader = {}
+    for k, t in tab.items():
+        p = t["Norge (EUR/MWh)"]
+        q = p.quantile([0.1, 0.5, 0.9])
+        rader[k] = {"Norge median": q[0.5], "10 %": q[0.1], "90 %": q[0.9], "std": p.std(),
+                    "1996 (tørt)": p[1996], "2015 (vått)": p[2015],
+                    "Vannkraft (TWh)": t["Vannkraft Norge (TWh)"].median(),
+                    "Nettoeksport (TWh)": t["Nettoeksport Norge (TWh)"].median(),
+                    "Fylling 31. des (%)": t["Fylling Norge 31. des (%)"].median(),
+                    "Laveste fylling (%)": t["Laveste fylling Norge (%)"].median()}
+    sam = pd.DataFrame(rader).T
+    sam.to_csv(UT / f"utbygging_vaeraar_sammendrag_{NAVN}_2023.csv", float_format="%.1f")
+    pd.set_option("display.width", 200)
+    print()
+    print(sam.round(1).to_string())
+
+
 def main():
     d = inndata.lag(2023, med_sverige=True)
+    if VAERAAR:
+        return vaeraar(d)
     rader = {}
     ds, r = scenario.kjor(d, NAVN)
     rader[("ingen", "")] = scenario.nokkeltall(ds, r)[0]

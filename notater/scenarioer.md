@@ -221,6 +221,28 @@ forbruk er flatt over året.
 - Med 40 TWh ny vind på plass og dagens kabler blir det store overskudd, og prisen faller mot 10 EUR/MWh. Da må
   eksporten gjennom kablene, og nabolandenes prisfunksjon (β) bestemmer hvor mye prisen faller.
 
+### Over værårene
+
+`python verktoy/utbygging.py --vaeraar`: normalscenarioet over værårene 1991–2019 (som over, med tilsig, vind,
+forbruk og kontinentpriser fra samme værår). Snittpris i Norge (EUR/MWh):
+
+| | Median (10–90 %) | Standardavvik | 1996 (tørt) | 2015 (vått) | Laveste fylling (%) |
+|---|---|---|---|---|---|
+| Ingen utbygging | 52 (45–65) | 10,4 | 89 | 43 | 22 |
+| +20 TWh vind, ventet | 42 (35–62) | 13,7 | **93** | 32 | 20 |
+| +20 TWh vind, på plass | 31 (24–46) | 10,4 | 66 | 22 | 24 |
+| +20 TWh forbruk, ventet | 60 (53–71) | 8,7 | 86 | 50 | 24 |
+| +20 TWh forbruk, på plass | 70 (63–83) | 12,2 | 114 | 61 | 21 |
+
+- **Ventet vind gjør systemet mer sårbart for et tørt år.** Medianprisen faller (52 → 42), men spredningen øker
+  (standardavvik 10 → 14), og i det tørre 1996 blir prisen *høyere* enn uten utbygging (93 mot 89). Produsentene
+  bruker vannet tidligere fordi de venter billig kraft senere, magasinene blir lavere (laveste fylling 20 mot 22 %), og
+  når tilsiget svikter før vinden er på plass, er det mindre vann igjen.
+- **Ventet forbruk virker motsatt:** vann spares, spredningen blir mindre (9), og det tørre året blir billigere enn
+  uten (86 mot 89), selv om snittprisen er høyere.
+- **På plass** flytter hele fordelingen uten å endre spredningen for vind (10,4); for forbruk øker spredningen, og det
+  tørre året blir mye dyrere (114).
+
 ## Begrensninger
 
 - Sol i Norden varierer ikke mellom værårene. Den installerte vindkraften og forbruksnivået er fra grunnlaget.
