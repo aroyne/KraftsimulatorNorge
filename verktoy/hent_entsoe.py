@@ -68,6 +68,7 @@ FORBINDELSER_SVERIGE = [
 FORBINDELSER_LAND = {"norge": FORBINDELSER, "sverige": FORBINDELSER_SVERIGE, "nabo": []}
 DATASETT = ["priser", "forbruk", "produksjon", "flyt", "ntc", "magasin", "kapasitet"]
 ARBEIDERE = 6  # spørringer samtidig (endres med --arbeidere)
+TIDSGRENSE = 180  # sekunder per HTTP-kall
 
 
 def klient():
@@ -80,7 +81,8 @@ def klient():
     token = TOKEN_FIL.read_text().strip()
     if not token:
         sys.exit(f"{TOKEN_FIL} er tom.")
-    return EntsoePandasClient(api_key=token, retry_count=5, retry_delay=10)
+    # timeout: uten den kan et kall henge for alltid når ENTSO-E ikke svarer; da gir det en feil og prøves på nytt
+    return EntsoePandasClient(api_key=token, retry_count=5, retry_delay=10, timeout=TIDSGRENSE)
 
 
 def til_time(x):

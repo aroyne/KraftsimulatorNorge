@@ -1,0 +1,3 @@
+Modellresultater fra KraftsimulatorNorge.
+Grunnlag: ENTSO-E Transparency Platform (priser, forbruk, produksjon, utveksling, NTC; https://transparency.entsoe.eu), NVE (FRAM-datasett, tilsig, magasinstatistikk, vannkraftverk) og SSB.
+Ingen data fra Energy-Charts eller Nord Pool.

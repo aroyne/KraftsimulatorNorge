@@ -2,7 +2,7 @@
 Kjører de tre standardscenarioene (krise, normal, lav) og sammenligner prisene i Norge.
 
 Grunnlaget (forbruk, vind, tilsig, magasin) er et referanseår (standard 2023) med NO1–NO5 og SE1–SE4 og
-FRAM-kapasitet. Bare prisene på kontinentet og forventningene endres mellom scenarioene.
+handelskapasitet (NTC) time for time. Bare prisene på kontinentet og forventningene endres mellom scenarioene.
 
 Resultatene legges i data/resultater/scenarioer/. Grunnlaget er ENTSO-E, NVE (FRAM) og SSB, så de kan deles med
 kildehenvisning (se KILDER.txt i mappen).
@@ -37,6 +37,7 @@ ALLE = "--forventning" in sys.argv
 VAERAAR = "--vaeraar" in sys.argv
 KAPASITET = "fram" if "--fram" in sys.argv else scenario.KAPASITET
 MERKE = f"{AAR}_fram" if KAPASITET == "fram" else str(AAR)  # i filnavnene
+KAPTEKST = "FRAM-kapasitet" if KAPASITET == "fram" else f"NTC {AAR}"
 REKKE = "--rekke" in sys.argv
 FORVENTNING = "hvert" if "--hvert-aar" in sys.argv else "første"
 BARE_TILSIG = "--bare-tilsig" in sys.argv
@@ -84,7 +85,7 @@ def vaeraar(d):
         ax.plot(q[0.5], color=FARGE[navn], lw=2, label=f"{navn} (median, 10–90 % av værårene)")
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b"))
     ax.set_ylabel("Pris Norge, EUR/MWh (ukesnitt)")
-    ax.set_title(f"Tre scenarioer over værårene {PERIODE} (grunnlag {AAR}, NO1–NO5 og SE1–SE4, FRAM-kapasitet)",
+    ax.set_title(f"Tre scenarioer over værårene {PERIODE} (grunnlag {AAR}, NO1–NO5 og SE1–SE4, {KAPTEKST})",
                  loc="left", fontsize=10)
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(fontsize=8, frameon=False)
@@ -177,7 +178,7 @@ def main():
         ax.plot(no, color=FARGE[navn], lw=2, label=f"Norge, {navn}")
         ax.plot(kont, color=FARGE[navn], lw=1, ls="--", label=f"Kontinent, {navn}")
     ax.set_ylabel("EUR/MWh (ukesnitt)")
-    ax.set_title(f"Tre scenarioer for prisene på kontinentet (grunnlag {AAR}, NO1–NO5 og SE1–SE4, FRAM-kapasitet)",
+    ax.set_title(f"Tre scenarioer for prisene på kontinentet (grunnlag {AAR}, NO1–NO5 og SE1–SE4, {KAPTEKST})",
                  loc="left", fontsize=10)
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(ncol=3, fontsize=8, frameon=False)
