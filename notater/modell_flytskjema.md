@@ -1,7 +1,8 @@
 # Slik virker modellen: flytskjema
 
 > Oppdateres når modellen endres. Sist oppdatert: desember 2026 (NTC time for time, regionens pris som forventning,
-> budkurve som standard, tilsig per område fra faktisk produksjon, standardscenarioer for prisnivå og forventning). Skjemaene er i Mermaid og vises direkte på GitHub og i VS Code (Markdown-forhåndsvisning).
+> budkurve som standard, tilsig per område fra faktisk produksjon, standardscenarioer for prisnivå og forventning,
+> grunnlag fra ENTSO-E, egen prisprofil per scenario). Skjemaene er i Mermaid og vises direkte på GitHub og i VS Code (Markdown-forhåndsvisning).
 
 ## 1. Oversikt: fra data til priser
 
@@ -10,8 +11,8 @@ flowchart TD
     subgraph DATA["Datagrunnlag"]
         FRAM["FRAM (NVE)<br/>forbruksprofiler og -nivå, vindkapasitet,<br/>linjekapasitet, vannkraft per område,<br/>tilsig, vind og forbruk for værårene"]
         NVE["NVEs magasinstatistikk<br/>fylling per uke og område"]
-        ENTSOE["ENTSO-E<br/>handelskapasitet (NTC) time for time,<br/>vannkraft per område, svensk magasinfylling"]
-        EC["Energy-Charts / Nord Pool<br/>timepriser, produksjon, utveksling<br/>(bare internt, data/privat/)"]
+        ENTSOE["ENTSO-E (standard)<br/>timepriser, forbruk, produksjon, utveksling,<br/>NTC time for time, svensk magasinfylling"]
+        EC["Energy-Charts / Nord Pool<br/>(valgfritt grunnlag og faktiske priser<br/>til valideringen; bare internt, data/privat/)"]
     end
 
     subgraph INN["Inndata for ett år: inndata.lag(år)"]
@@ -25,8 +26,8 @@ flowchart TD
 
     FRAM --> FB & LINJER & MAG & TILSIG
     NVE --> MAG & TILSIG
-    ENTSOE --> LINJER & MAG & TILSIG
-    EC --> FB & VIND & TILSIG & NABO
+    ENTSOE --> FB & VIND & LINJER & MAG & TILSIG & NABO
+    EC -. "kilde=energy-charts" .-> FB & VIND & TILSIG & NABO
 
     INN --> VV
 
@@ -115,7 +116,7 @@ kontinentet og hva produsentene venter seg (se [scenarioer.md](scenarioer.md)):
 
 ```mermaid
 flowchart LR
-    PAKKE["Scenario<br/>krise / normal / lav"] --> NIVA["Prisnivå på kontinentet<br/>200 / 80 / 40 EUR/MWh<br/>(timeprofil fra ENTSO-E, skalert)"]
+    PAKKE["Scenario<br/>krise / normal / lav"] --> NIVA["Prisnivå på kontinentet<br/>200 / 80 / 40 EUR/MWh<br/>(formen innen måneden fra<br/>2022 / 2023 / 2024, ENTSO-E)"]
     PAKKE --> FORV["Forventning til årene etter<br/>×1,6 / ×1 / ×0,6"]
     BRUKER["Brukerens valg<br/>utbygging i Norge:<br/>vind, kabler, forbruk"] --> INN2["Inndata"]
     NIVA --> INN2
@@ -149,6 +150,8 @@ hvert værår (døgnsvingningen kalibrert mot referanseåret).
 | Bud fra regulert vannkraft | budkurve, 5 trinn, spredning 0,5 | én vannverdi (`--ettbud`) | `simuler(budtrinn=, budspredning=)` |
 | Fyllingen regelen trekker mot | historisk median per uke | forventet fylling gitt startfyllingen (`--betinget`) | `inndata.lag(maalfylling=)` |
 | Utbygging i Norge | ingen | vind, forbruk, kabler, på plass eller ventet | `utbygging.bygg`, `scenario.kjor(forventet=)`, `verktoy/utbygging.py` |
+| Formen på prisprofilen | profilår per scenario (2022 / 2023 / 2024), månedsnivå fra grunnlaget | grunnlagsårets profil for alle | `scenario.PROFIL_PER_SCENARIO`, `scenario.profil` |
+| Grunnlag (forbruk, produksjon, utveksling) | ENTSO-E | Energy-Charts (bare internt) | `inndata.lag(kilde=)`, `inndata.KILDE` |
 | Værår | grunnlagsåret | 1991–2019 med tilsig, vind, forbruk og kontinentpriser (`--vaeraar`) | `scenario.kjor_vaeraar`, `kontinent` |
 | Været i vannverdiene (værår) | kontinentpris per værår | normalvær (`--sdp-vaer=ingen`), også vind og forbruk (`alt`) | `systemsdp.beregn(vaer=)` |
 | Tilsig i historiske år | fordelt etter faktisk produksjon per område (ENTSO-E) | etter normal andel | `tilsig_fra_balanse(per_omraade=)` |

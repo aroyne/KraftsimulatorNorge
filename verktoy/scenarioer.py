@@ -4,8 +4,8 @@ Kjører de tre standardscenarioene (krise, normal, lav) og sammenligner prisene 
 Grunnlaget (forbruk, vind, tilsig, magasin) er et referanseår (standard 2023) med NO1–NO5 og SE1–SE4 og
 FRAM-kapasitet. Bare prisene på kontinentet og forventningene endres mellom scenarioene.
 
-Resultatene legges i data/privat/scenarioer/ fordi grunnlaget fortsatt bygger på produksjonsdata fra
-Energy-Charts (bare internt). Selve prisprofilen for kontinentet er fra ENTSO-E.
+Resultatene legges i data/resultater/scenarioer/. Grunnlaget er ENTSO-E, NVE (FRAM) og SSB, så de kan deles med
+kildehenvisning (se KILDER.txt i mappen).
 
 Kjør:  python verktoy/scenarioer.py [år]
 I tillegg:  --forventning   kjør hvert prisnivå med alle tre forventningene (3 × 3)
@@ -40,7 +40,7 @@ FAST_KONTINENT = "--fast-kontinent" in sys.argv
 SDP_VAER = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--sdp-vaer=")), "kontinent")
 SDP_VAER = None if SDP_VAER == "ingen" else SDP_VAER
 PERIODE = "1991–2020" if BARE_TILSIG else "1991–2019"
-UT = DATA / "privat" / "scenarioer"
+UT = inndata.resultatmappe("scenarioer")
 FARGE = {"krise": "#c0392b", "normal": "#2a6f97", "lav": "#3a9d5d"}
 
 
@@ -137,7 +137,6 @@ def rekke():
 
 
 def main():
-    UT.mkdir(parents=True, exist_ok=True)
     if REKKE:
         return rekke()
     d = inndata.lag(AAR, med_sverige=True)

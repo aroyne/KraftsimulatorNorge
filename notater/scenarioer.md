@@ -21,8 +21,8 @@ prisene på kontinentet og av forventningene. Simulatoren får tre faste pakker.
 | Lav | 40 EUR/MWh | ×0,6 | Mye fornybar kraft og kjernekraft, ingen kriser: lave priser, og de ventes å falle videre |
 
 - **Prisnivå:** snittprisen hos nabolandene, vektet med kapasiteten Norden har mot hvert land (2023: 84 EUR/MWh).
-  Timeprofilen er fra ENTSO-E for referanseåret, skalert til nivået. Nivået handler mest om utbyggingen av fornybar kraft
-  og kjernekraft på kontinentet (og gass- og CO₂-prisen).
+  Timeprofilen er fra ENTSO-E, skalert til nivået (se «Formen på prisprofilen»). Nivået handler mest om utbyggingen av
+  fornybar kraft og kjernekraft på kontinentet (og gass- og CO₂-prisen).
 - **Forventning:** `systemsdp.beregn(neste_aar=...)` skalerer prisene i årene etter. ×1,6 er omtrent det 2022 tilsier
   (forholdet mellom nabolandenes pris i slutten og starten av året var 1,6–1,9); lav er satt symmetrisk (×0,6).
 - **Utbygging i Norge** (vind, kabler) er ikke en del av pakkene. Den skal brukeren velge selv.
@@ -32,15 +32,17 @@ prisene på kontinentet og av forventningene. Simulatoren får tre faste pakker.
 | | Krise | Normal | Lav |
 |---|---|---|---|
 | Prisnivå kontinent | 200 | 80 | 40 |
-| Snittpris Norge (forbruksvektet) | 177 | 63 | 26 |
-| NO2 / NO4 | 189 / 167 | 66 / 60 | 27 / 25 |
-| SE1 / SE3 | 164 / 170 | 60 / 63 | 26 / 27 |
-| Vinter / sommer, Norge | 217 / 139 | 77 / 50 | 32 / 21 |
+| Profilår (formen innen måneden) | 2022 | 2023 | 2024 |
+| Snittpris Norge (forbruksvektet) | 178 | 63 | 25 |
+| NO2 / NO4 | 187 / 169 | 66 / 60 | 26 / 24 |
+| SE1 / SE3 | 169 / 174 | 60 / 63 | 25 / 25 |
+| Vinter / sommer, Norge | 213 / 145 | 77 / 50 | 31 / 20 |
 | Vannkraft Norge (TWh) | 129 | 140 | 146 |
-| Nettoeksport Norge (TWh) | 11 | 21 | 28 |
-| Laveste fylling / fylling 31. desember, Norge (%) | 23 / 71 | 19 / 59 | 17 / 51 |
+| Nettoeksport Norge (TWh) | 10 | 21 | 27 |
+| Laveste fylling / fylling 31. desember, Norge (%) | 23 / 71 | 19 / 59 | 16 / 52 |
 
-Med sentrert budkurve (se «Værårene etter hverandre»); før sentreringen var snittprisen 155 / 54 / 22.
+Med sentrert budkurve (se «Værårene etter hverandre») og egen prisprofil per scenario (se «Formen på prisprofilen»).
+Med 2023-profilen for alle var snittprisen 177 / 63 / 26, og før sentreringen 155 / 54 / 22.
 Norge ligger på 65–90 % av prisnivået på kontinentet. I krisen sparer produsentene vann (mindre eksport, fullere
 magasiner ved nyttår); i lavprisscenarioet bruker de vannet nå, før prisene faller videre.
 
@@ -50,15 +52,52 @@ Snittpris i Norge (EUR/MWh), prisnivå på kontinentet (rader) mot forventning (
 
 | Prisnivå \ forventning | Krise (×1,6) | Normal (×1) | Lav (×0,6) |
 |---|---|---|---|
-| Krise (200) | **177** | 148 | 117 |
+| Krise (200) | **178** | 150 | 122 |
 | Normal (80) | 76 | **63** | 50 |
-| Lav (40) | 41 | 33 | **26** |
+| Lav (40) | 38 | 32 | **25** |
 
 - **Forventningen alene flytter prisen i Norge med omtrent ±20 %**, med samme andel på alle prisnivåer.
 - Et normalt år med frykt for krise gir 76 mot 63: prisen stiger før noe har skjedd (som i 2022).
-- En krise som ventes å gå over gir 117 mot 177: vannet brukes mens prisene er høye.
+- En krise som ventes å gå over gir 122 mot 178: vannet brukes mens prisene er høye.
+
+### Formen på prisprofilen
+
+Et høyt eller lavt prisnivå skyldes ulike ting, og da ser prisene over døgnet også ulike ut. Hvert scenario har derfor
+et eget **profilår** fra ENTSO-E (`SCENARIOER[...]["profilaar"]`, slås av med `scenario.PROFIL_PER_SCENARIO`):
+
+| Scenario | Profilår | DE: svingning innen måneden / snitt | Negative timer | Midt på dagen / kveld |
+|---|---|---|---|---|
+| Krise | 2022 | 0,46 | 0,8 % | 0,66 |
+| Normal | 2023 | 0,47 | 3,4 % | 0,57 |
+| Lav | 2024 | 0,58 | 5,2 % | 0,42 |
+
+- I **krisen** setter gass prisen nesten hele døgnet. Svingningene er store i euro, men små i forhold til nivået, og
+  det er få negative timer.
+- I **lav** gir mye sol en dyp dal midt på dagen og flere timer med negative priser.
+- **Bare formen innenfor hver måned** (døgn, uke, enkelttimer) hentes fra profilåret. Nivået fra måned til måned er
+  grunnlagsårets (`scenario.profil`). Med hele 2022-profilen ble august dyrest (1,95 × snittet, gasstoppen) og
+  januar–februar billigst (0,6–0,7). Krisen havnet da om sommeren, når Norge har mest vann, og snittprisen i Norge falt
+  fra 177 til 154. Det er en enkelthendelse fra 2022 og ikke noe som følger av at prisene er høye.
+- Et annet år legges på samme ukedag som grunnlaget (`inndata.paa_tidsakse`), slik at helgene treffer.
+- Kontinentprisene i værårene (`kontinent.py`) bruker profilåret som referanse: værårets avvik fra profilårets eget
+  vær legges på (krever forbruk og produksjon fra ENTSO-E for nabolandene i profilåret).
+
+Ett år (grunnlag 2023):
+
+| | Krise, 2023-profil | Krise, 2022-profil | Lav, 2023-profil | Lav, 2024-profil |
+|---|---|---|---|---|
+| Snittpris Norge | 177 | 178 | 26,4 | 25,2 |
+| Midt på dagen / kveld (11–15 / 17–21) | 167 / 197 | 174 / 197 | 25,7 / 28,6 | 24,0 / 27,7 |
+| Standardavvik per time | 62 | 51 | 8,1 | 7,3 |
+| Nettoeksport (TWh) | 10,5 | 10,3 | 27,9 | 27,4 |
+
+Formen flytter snittprisen lite. Den endrer mest hvordan prisene fordeler seg over døgnet: krisen blir jevnere og
+lav får en dypere soldal. Normal er uendret (profilår = grunnlagsår).
 
 ## Over værårene 1991–2019
+
+> Tallene for værårene og utbyggingen under er regnet med 2023-profilen for alle scenarioene, før egen prisprofil
+> per scenario. De kjøres på nytt når forbruk og produksjon for nabolandene i 2022 og 2024 er hentet.
 
 `python verktoy/scenarioer.py --vaeraar` kjører hvert scenario over de 29 værårene 1991–2019 i FRAM (`inndata.vaeraar`),
 med normal fylling ved årets start. Tilsig, vind og forbruk er fra samme værår, så været henger sammen:
@@ -232,7 +271,7 @@ Med sentrert budkurve og forventningen bare det første året:
 - **Alle tre er nå i balanse:** fyllingen 1. januar ligger i snitt på 61–63 % (normalfylling 68 %), og den varierer
   med været (30–89 %).
 - **Etter det første året er krise og lav som prisnivået med normal forventning:** krisen gir 149 og lav 35, som i
-  rutenettet over (148 og 33). Det første året (1991) gir 193 / 72 / 33. Forventningen gir altså et utslag det året den
+  rutenettet over (148 og 33 med 2023-profilen for alle). Det første året (1991) gir 193 / 72 / 33. Forventningen gir altså et utslag det året den
   kommer; holder den ikke stikk, forsvinner virkningen.
 - **Året etter et tørt år blir dyrere** enn hvis det sto alene (normal: 1997, 2003–04 og 2011 er 20–25 EUR/MWh dyrere,
   78–98), fordi det starter med 31–47 % fylling. 2003 er det dyreste året i alle tre scenarioene når årene kommer etter
@@ -313,8 +352,8 @@ forbruk og kontinentpriser fra samme værår). Snittpris i Norge (EUR/MWh):
   brenselspriser og flyt mellom nabolandene er ikke med. GB følger NL fordi GB mangler i ENTSO-E etter 2020.
 - Hvert værår simuleres for seg fra normal fylling; et tørt år etter et tørt år er ikke med.
 - Forskjellen mellom nord og sør er liten med FRAM-kapasitet (2–25 EUR/MWh mellom NO2 og NO4).
-- Prisprofilen er skalert likt for alle nabolandene og alle timer; i virkeligheten endres også formen (f.eks. flere timer
-  med lave priser med mye sol og vind).
+- Formen på prisprofilen er et historisk år per scenario (2022/2023/2024), ikke en modell av hva som gir formen. Nivået
+  fra måned til måned er grunnlagsårets i alle scenarioene.
 - Utbyggingen ventes fullt ut i alle årene etter (ingen gradvis innfasing eller usikkerhet om den blir noe av). Ny
   vind har samme timeprofil som områdets vind i dag. Nye kabler kan bare legges på forbindelser som finnes.
 - Ventet utbygging endrer ikke prisene på kontinentet; mye ny eksport fra Norge senker dem bare gjennom β.
@@ -328,4 +367,4 @@ forbruk og kontinentpriser fra samme værår). Snittpris i Norge (EUR/MWh):
 2. ~~Utbygging i Norge påvirker forventningen~~ (gjort). Mulig videre: gradvis innfasing og sannsynlighet for at
    utbyggingen blir noe av, nye forbindelser (ikke bare mer kapasitet på dem som finnes), og sol.
 3. **Grunnlag uten Energy-Charts:** forbruk og produksjon fra ENTSO-E, slik at resultatene kan publiseres.
-4. **Formen på prisprofilen** per scenario (mer variasjon og flere lave timer i «lav»).
+4. ~~Formen på prisprofilen per scenario~~ (gjort: profilår 2022/2023/2024).

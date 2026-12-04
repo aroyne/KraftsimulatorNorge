@@ -31,14 +31,19 @@ import pandas as pd
 from kraftnorge import DATA, OMRAADER
 
 SCENARIOER = {
-    "krise": {"prisnivaa": 200.0, "neste_aar": 1.6,
+    "krise": {"prisnivaa": 200.0, "neste_aar": 1.6, "profilaar": 2022,
               "tekst": "Krig eller energikrise: høye priser på kontinentet, og de ventes å bli enda høyere."},
-    "normal": {"prisnivaa": 80.0, "neste_aar": 1.0,
+    "normal": {"prisnivaa": 80.0, "neste_aar": 1.0, "profilaar": 2023,
                "tekst": "Et vanlig år: priser som i 2023, og neste år ventes å bli som i år."},
-    "lav": {"prisnivaa": 40.0, "neste_aar": 0.6,
+    "lav": {"prisnivaa": 40.0, "neste_aar": 0.6, "profilaar": 2024,
             "tekst": "Mye fornybar kraft og kjernekraft, ingen kriser: lave priser, og de ventes å falle videre."},
 }
 ERSTATNING = {"GB": "NL"}  # mangler i ENTSO-E-filen
+# Formen på prisprofilen per scenario: svingningene innenfor hver måned (døgn, uke, negative timer) fra profilåret
+# (ENTSO-E), mens nivået fra måned til måned er grunnlagsårets (se profil). Krise: 2022 (gass setter prisen nesten
+# hele døgnet: relativt jevnere, få negative timer), normal: 2023, lav: 2024 (mest sol: dyp dal midt på dagen, flere
+# negative timer). False: grunnlagsårets profil for alle.
+PROFIL_PER_SCENARIO = True
 
 
 def prisnivaa(d, priser=None):
@@ -53,18 +58,32 @@ def entsoe_priser(d, aar):
     """Nabolandenes timepriser fra ENTSO-E (data/entsoe/<år>/priser.csv) på modellens tidsakse."""
     p = pd.read_csv(DATA / "entsoe" / str(aar) / "priser.csv", index_col=0)
     p.index = pd.to_datetime(p.index, utc=True).tz_convert(d.tid.tz)
-    p = p.reindex(d.tid).interpolate(limit_direction="both")
+    from kraftnorge.inndata import paa_tidsakse
+    p = paa_tidsakse(p, d.tid)  # et annet år legges på samme ukedag
     return pd.DataFrame({n: p[ERSTATNING.get(n, n)] for n in d.nabopriser.columns}, index=d.tid)
+
+
+def profil(d, profilaar):
+    """Nabolandenes timepriser med formen innenfor hver måned fra profilåret og månedsnivåene fra grunnlagsåret.
+    Profilårets egne månedsnivåer tas ikke med: i 2022 var august dyrest (gasstoppen) og vinteren billig, en
+    enkelthendelse som ellers ville lagt krisen til sommeren (da Norge har mest vann) i alle værår."""
+    grunn = entsoe_priser(d, d.tid[0].year)
+    if profilaar == d.tid[0].year:
+        return grunn
+    p = entsoe_priser(d, profilaar)
+    mnd = p.index.month
+    return p / p.groupby(mnd).transform("mean") * grunn.groupby(mnd).transform("mean")
 
 
 def anvend(d, navn, profilaar=None):
     """Kopi av inndata med nabolandenes priser skalert til scenarioets prisnivå. Returnerer (inndata, neste_aar)."""
     s = SCENARIOER[navn]
-    profilaar = profilaar or d.tid[0].year
-    profil = entsoe_priser(d, profilaar)
+    profilaar = profilaar or (s["profilaar"] if PROFIL_PER_SCENARIO else d.tid[0].year)
+    p = profil(d, profilaar)
     ny = copy(d)
-    ny.nabopriser = profil * (s["prisnivaa"] / prisnivaa(d, profil))
-    ny.info = {**d.info, "scenario": navn, "prisnivaa": s["prisnivaa"], "neste_aar": s["neste_aar"]}
+    ny.nabopriser = p * (s["prisnivaa"] / prisnivaa(d, p))
+    ny.info = {**d.info, "scenario": navn, "prisnivaa": s["prisnivaa"], "neste_aar": s["neste_aar"],
+               "profilaar": profilaar}
     return ny, s["neste_aar"]
 
 

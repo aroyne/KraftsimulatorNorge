@@ -6,16 +6,18 @@ Kilder:
     overføringskapasiteter, termiske anlegg
   - data/vannkraft/omraader.yaml: vannkraft per område (skalert til NVE, kalibrert)
   - NVEs magasinstatistikk: startfylling og normalfylling
-  - Energy-Charts (data/privat/, ikke for publisering): nabolandenes timepriser, norsk
-    produksjon per type (vind, vannkraft, gass) og forbruk
+  - ENTSO-E Transparency Platform (data/entsoe/<år>/, standard; kan gjenbrukes med kildehenvisning): timepriser,
+    forbruk og produksjon per type per prisområde, og fysisk flyt per forbindelse (verktoy/hent_entsoe.py).
+    Alternativt Energy-Charts (data/privat/, bare internt; lag(kilde="energy-charts")). For 2023 gir de to
+    kildene det samme grunnlaget (Energy-Charts bygger på ENTSO-E for Norden).
 
 Tilsiget i 2023 finnes ikke i FRAM (som går til 2020). Det regnes ut som en energibalanse per uke
 for hele landet, slik NVE gjør for nyttbart tilsig:
     tilsig(uke) = vannkraftproduksjon(uke) + endring i magasinfylling(uke)
 og fordeles på områder og på regulerbart/uregulert etter normal fordeling for den uka (FRAM 1991–2020).
 
-Sverige (SE1–SE4, med sverige=True): forbruk, vind, kjernekraft og vannkraft for hele Sverige fra
-Energy-Charts, fordelt på områdene etter FRAM. Vannkraften fra data/vannkraft/sverige.yaml. Tilsiget
+Sverige (SE1–SE4, med sverige=True): forbruk, vind, kjernekraft og vannkraft for hele Sverige (summert over
+SE1–SE4), fordelt på områdene etter FRAM. Vannkraften fra data/vannkraft/sverige.yaml. Tilsiget
 har normal fordeling gjennom året, skalert til årets svenske vannkraftproduksjon (magasinet antas å
 være like fullt ved slutten av året). Normal- og startfylling fra ENTSO-Es magasinstatistikk.
 """
@@ -29,9 +31,9 @@ import pandas as pd
 from kraftnorge import DATA, FRAM, OMRAADER, SVERIGE
 from kraftnorge import vannkraft as vk
 
-# Nabolandsnoder i FRAM → prisområde hos Energy-Charts
+# Nabolandsnoder i FRAM → prisområde
 NABO = {"FIN": "FI", "DEU": "DE-LU", "NLD": "NL", "GBR": "GB", "POL": "PL", "LTU": "LT"}
-# GB-prisen finnes ikke hos Energy-Charts; NL brukes som erstatning (kabelen NSL, 1400 MW)
+# GB-prisen finnes ikke i grunnlaget (ENTSO-E etter 2020, Energy-Charts); NL brukes som erstatning (kabelen NSL, 1400 MW)
 ERSTATNING = {"GB": "NL"}
 
 
@@ -91,6 +93,24 @@ def _fram(fil):
 
 def _tidsakse(aar):
     return pd.date_range(f"{aar}-01-01 00:00", f"{aar}-12-31 23:00", freq="h", tz="Etc/GMT-1")
+
+
+def paa_tidsakse(x, tid):
+    """Timeserie(r) fra et historisk år lagt på tidsaksen «tid». Er x fra samme år, er det bare reindeksering.
+    Er x fra et annet år (f.eks. prisprofilen fra 2024 i et scenario med grunnlag 2023), starter den på samme
+    ukedag som tid[0] (som værårene, se _paa_tidsakse), slik at helg og ukedager stemmer, og går rundt ved slutten."""
+    x = x.copy()
+    x.index = pd.to_datetime(x.index, utc=True).tz_convert(tid.tz)
+    aar = tid[0].year
+    if (x.index.year == aar).sum() >= 0.9 * len(tid):
+        return x.reindex(tid).interpolate(limit_direction="both")
+    kilde = int(pd.Series(x.index.year).mode()[0])
+    akse = _tidsakse(kilde)
+    xs = x[~x.index.duplicated()].reindex(akse).interpolate(limit_direction="both")
+    start = int(np.argmax((akse.dayofweek == tid[0].dayofweek) & (akse.hour == 0)))
+    v = xs.values[(start + np.arange(len(tid))) % len(akse)]
+    return (pd.DataFrame(v, index=tid, columns=xs.columns) if isinstance(xs, pd.DataFrame)
+            else pd.Series(v, index=tid, name=xs.name))
 
 
 def _til_aar(serie, tid):
@@ -191,7 +211,7 @@ def tilsig_fra_balanse(aar, tid, produksjon, per_omraade=True):
     """Tilsig per område og type (MW, time for time) for et år uten FRAM-tilsig.
 
     Per uke og område:  tilsig = områdets vannkraftproduksjon + endring i områdets magasin.
-    Nasjonal produksjon fra Energy-Charts; fordelingen på områdene etter faktisk produksjon per område
+    Nasjonal produksjon fra grunnlaget (ENTSO-E eller Energy-Charts); fordelingen på områdene etter faktisk produksjon per område
     fra ENTSO-E (per_omraade=True og dataene finnes), ellers etter områdets del av NVEs middelproduksjon.
     Med middelproduksjonen får et område for mye tilsig når det holder igjen vann (Sør-Norge i 2022).
     Uregulert tilsig settes til normalt uregulert tilsig for uka, skalert med hvor vått uka var i hele
@@ -256,16 +276,98 @@ LAND = {"SE1": "Sweden", "SE2": "Sweden", "SE3": "Sweden", "SE4": "Sweden", "FI"
 UTVEKSLING = {"Norway": "utveksling", "Sweden": "utveksling_sverige"}  # filer i data/privat/
 
 
+def resultatmappe(navn, kilde=None):
+    """Mappe for resultater: data/resultater/<navn>/ med grunnlag fra ENTSO-E (kan deles med kildehenvisning),
+    data/privat/<navn>/ med Energy-Charts (bare internt). Lager mappen og en kildefil."""
+    if (kilde or KILDE) == "energy-charts":
+        ut = DATA / "privat" / navn
+        ut.mkdir(parents=True, exist_ok=True)
+        return ut
+    ut = DATA / "resultater" / navn
+    ut.mkdir(parents=True, exist_ok=True)
+    (ut / "KILDER.txt").write_text(
+        "Modellresultater fra KraftsimulatorNorge.\n"
+        "Grunnlag: ENTSO-E Transparency Platform (priser, forbruk, produksjon, utveksling, NTC; "
+        "https://transparency.entsoe.eu), NVE (FRAM-datasett, tilsig, magasinstatistikk, vannkraftverk) og SSB.\n"
+        "Ingen data fra Energy-Charts eller Nord Pool.\n")
+    return ut
+
+
 def _privat(navn, aar, tid):
     x = pd.read_csv(DATA / "privat" / f"{navn}_{aar}.csv", index_col=0, parse_dates=True)
     x.index = pd.to_datetime(x.index, utc=True).tz_convert("Etc/GMT-1")
     return x.reindex(tid).interpolate(limit_direction="both").fillna(0.0)
 
 
-def historisk_eksport(aar, tid, linjer, omraader=OMRAADER):
+# Grunnlag fra ENTSO-E (kan publiseres med kildehenvisning) i stedet for Energy-Charts (bare internt).
+# Tabellene får samme kolonnenavn som Energy-Charts-filene, slik at resten av modellen er lik.
+KILDE = "entsoe"
+ENTSOE_TIL_EC = {"Hydro Run-of-river and pondage": "Hydro Run-of-River", "Hydro Water Reservoir": "Hydro water reservoir",
+                 "Hydro Pumped Storage": "Hydro pumped storage", "Fossil Gas": "Fossil gas", "Wind Onshore": "Wind onshore",
+                 "Wind Offshore": "Wind offshore", "Waste": "Waste", "Biomass": "Biomass", "Nuclear": "Nuclear",
+                 "Solar": "Solar", "Other renewable": "Other renewables", "Other": "Others"}
+
+
+def _entsoe(fil, aar, tid):
+    x = pd.read_csv(DATA / "entsoe" / str(aar) / fil, index_col=0)
+    x.index = pd.to_datetime(x.index, utc=True).tz_convert("Etc/GMT-1")
+    return x.reindex(tid).interpolate(limit_direction="both").fillna(0.0)
+
+
+def _entsoe_produksjon(omraader, aar, tid, forbruk_omr):
+    """Produksjon per type for flere prisområder summert (MW), med Energy-Charts-navn, pluss «Load» og
+    «Cross border electricity trading» (nettoimport, positiv = import)."""
+    sum_ = None
+    for o in omraader:
+        x = _entsoe(f"produksjon_{o}.csv", aar, tid)
+        x = x[[k for k in x.columns if "(forbruk)" not in k]].rename(columns=ENTSOE_TIL_EC)
+        x = x.T.groupby(level=0).sum().T
+        sum_ = x if sum_ is None else sum_.add(x, fill_value=0.0)
+    prod = sum_.fillna(0.0)
+    prod["Load"] = _entsoe("forbruk.csv", aar, tid)[forbruk_omr].sum(axis=1)
+    return prod
+
+
+def _entsoe_utveksling(land, aar, tid):
+    """Fysisk utveksling (MW) fra et land («Norway»/«Sweden») per naboland, positiv = import (som Energy-Charts)."""
+    flyt = _entsoe("flyt.csv", aar, tid)
+    ut = {}
+    for k in flyt.columns:
+        a, b = k.split("→")
+        if LAND.get(a) == land and LAND.get(b) not in (None, land):
+            ut[LAND[b]] = ut.get(LAND[b], 0.0) - flyt[k]
+        elif LAND.get(b) == land and LAND.get(a) not in (None, land):
+            ut[LAND[a]] = ut.get(LAND[a], 0.0) + flyt[k]
+    return pd.DataFrame(ut, index=tid)
+
+
+def _tabell(navn, aar, tid, kilde=None):
+    """Grunnlagstabell fra valgt kilde: «priser», «norge_produksjon», «sverige_produksjon», «utveksling»
+    (fra Norge) eller «utveksling_sverige». kilde: «entsoe» (standard, KILDE) eller «energy-charts» (data/privat/)."""
+    kilde = kilde or KILDE
+    if kilde == "energy-charts":
+        return _privat(navn, aar, tid)
+    if kilde != "entsoe":
+        raise ValueError(f"ukjent kilde: {kilde}")
+    if navn == "priser":
+        p = pd.read_csv(DATA / "entsoe" / str(aar) / "priser.csv", index_col=0)
+        p.index = pd.to_datetime(p.index, utc=True).tz_convert("Etc/GMT-1")
+        return p.reindex(tid).interpolate(limit_direction="both")
+    if navn in ("norge_produksjon", "sverige_produksjon"):
+        omr = OMRAADER if navn == "norge_produksjon" else SVERIGE
+        prod = _entsoe_produksjon(omr, aar, tid, omr)
+        prod["Cross border electricity trading"] = _entsoe_utveksling(
+            "Norway" if navn == "norge_produksjon" else "Sweden", aar, tid).sum(axis=1)
+        return prod
+    if navn in ("utveksling", "utveksling_sverige"):
+        return _entsoe_utveksling("Norway" if navn == "utveksling" else "Sweden", aar, tid)
+    raise ValueError(f"ukjent tabell: {navn}")
+
+
+def historisk_eksport(aar, tid, linjer, omraader=OMRAADER, kilde=None):
     """Faktisk eksport (MW) fra modellområdene til hvert nabo-prisområde utenfor modellen.
 
-    Energy-Charts gir flyten per land og naboland (positiv = import). Har nabolandet flere
+    Grunnlaget gir flyten per land og naboland (positiv = import). Har nabolandet flere
     prisområder mot samme land (f.eks. SE1–SE3 mot Norge, DK1/DK2 mot Sverige), fordeles flyten
     etter kapasiteten i forbindelsene i den retningen flyten går. Flyt mellom to land som begge
     er i modellen (Norge–Sverige), er ikke med: den er en del av modellen.
@@ -275,7 +377,7 @@ def historisk_eksport(aar, tid, linjer, omraader=OMRAADER):
     ut["til_land"] = ut["til"].map(LAND)
     eks = pd.DataFrame(0.0, index=tid, columns=sorted(ut["til"].unique()))
     for fra_land, gr in ut.groupby("fra_land"):
-        flyt = _privat(UTVEKSLING[fra_land], aar, tid)
+        flyt = _tabell(UTVEKSLING[fra_land], aar, tid, kilde)
         kap_ut = gr.groupby("til")["kap_fram"].sum()
         kap_inn = gr.groupby("til")["kap_tilbake"].sum()
         for nb in kap_ut.index:
@@ -288,9 +390,9 @@ def historisk_eksport(aar, tid, linjer, omraader=OMRAADER):
     return eks
 
 
-def sverige(aar, tid):
+def sverige(aar, tid, kilde=None):
     """Inndata for SE1–SE4 (se modulens beskrivelse). Returnerer dict med samme felt som Inndata."""
-    prod = _privat("sverige_produksjon", aar, tid)
+    prod = _tabell("sverige_produksjon", aar, tid, kilde)
     fb = forbruk_fram(aar, tid, SVERIGE)
     fb *= prod["Load"].sum() / fb.sum().sum()
     kap = _fram("db10_wind/Wind.Generators.capacity.xlsx").set_index("ID")
@@ -301,7 +403,7 @@ def sverige(aar, tid):
     rest = prod[[k for k in ["Solar", "Others", "Fossil gas", "Biomass", "Waste"] if k in prod]].sum(axis=1)
     andel_fb = fb.sum() / fb.sum().sum()
     annet = pd.DataFrame({o: rest * andel_fb[o] for o in SVERIGE}, index=tid)
-    annet["SE3"] += prod["Nuclear"]
+    annet["SE3"] += prod.get("Nuclear", 0.0)
 
     with open(DATA / "vannkraft" / "sverige.yaml") as f:
         import yaml
@@ -422,21 +524,23 @@ def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True):
     return ny
 
 
-def lag(aar=2023, med_sverige=False, kapasitet="fram", maalfylling="median"):
+def lag(aar=2023, med_sverige=False, kapasitet="fram", maalfylling="median", kilde=None):
     """Inndata for ett år. med_sverige: SE1–SE4 er egne områder i modellen (ellers naboland med pris).
     kapasitet: «fram» (FRAM-kapasiteten hele året, som i scenarioer) eller «ntc» (handelskapasiteten som
     faktisk ble gitt til markedet, time for time, fra ENTSO-E; for å gjenskape historiske år).
     maalfylling: fyllingen regelen trekker mot (feltet normal). «median» (historisk median per uke) eller «betinget» (forventet
-    fylling gitt startfyllingen: avviket ved start avtar gradvis, se vannkraft.betinget_normal)."""
+    fylling gitt startfyllingen: avviket ved start avtar gradvis, se vannkraft.betinget_normal).
+    kilde: grunnlaget for priser, produksjon, forbruk og utveksling: «entsoe» (standard, KILDE; kan publiseres med
+    kildehenvisning) eller «energy-charts» (data/privat/, bare internt)."""
     tid = _tidsakse(aar)
     omraader = OMRAADER + (SVERIGE if med_sverige else [])
-    priv = DATA / "privat"
-    priser = pd.read_csv(priv / f"priser_{aar}.csv", index_col=0, parse_dates=True)
-    priser.index = pd.to_datetime(priser.index, utc=True).tz_convert("Etc/GMT-1")
-    priser = priser.reindex(tid).interpolate(limit_direction="both")
-    prod = pd.read_csv(priv / f"norge_produksjon_{aar}.csv", index_col=0, parse_dates=True)
-    prod.index = pd.to_datetime(prod.index, utc=True).tz_convert("Etc/GMT-1")
-    prod = prod.reindex(tid).interpolate(limit_direction="both")
+    kilde = kilde or KILDE
+    priser = _tabell("priser", aar, tid, kilde)
+    prod = _tabell("norge_produksjon", aar, tid, kilde)
+    for k in ["Waste", "Other renewables", "Fossil gas", "Wind onshore", "Hydro Run-of-River", "Hydro water reservoir",
+              "Hydro pumped storage"]:
+        if k not in prod:
+            prod[k] = 0.0
 
     # Forbruk: FRAMs profiler, skalert til faktisk norsk forbruk det året
     fb = forbruk_fram(aar, tid)
@@ -464,7 +568,7 @@ def lag(aar=2023, med_sverige=False, kapasitet="fram", maalfylling="median"):
     linjer = linjer_fram(aar, omraader)
     nabo = sorted(set(linjer["til"]) - set(omraader))
     nabopriser = pd.DataFrame({n: priser[ERSTATNING.get(n, n)] for n in nabo}, index=tid)
-    naboeksport = historisk_eksport(aar, tid, linjer, omraader)[nabo]
+    naboeksport = historisk_eksport(aar, tid, linjer, omraader, kilde)[nabo]
 
     info = {
         "aar": aar,
@@ -482,13 +586,14 @@ def lag(aar=2023, med_sverige=False, kapasitet="fram", maalfylling="median"):
     info["eksport_faktisk_TWh"] = naboeksport.clip(lower=0).sum() / 1e6
     info["import_faktisk_TWh"] = -naboeksport.clip(upper=0).sum() / 1e6
     # Faktisk flyt Norge → Sverige (MW, positiv = eksport fra Norge), til kontroll
-    info["norge_sverige_faktisk"] = -_privat("utveksling", aar, tid)["Sweden"]
+    info["norge_sverige_faktisk"] = -_tabell("utveksling", aar, tid, kilde)["Sweden"]
     # Faktisk eksport per land (MW, positiv = eksport), fra Norge og (om med) fra Sverige
-    info["utveksling_faktisk"] = {"NO": -_privat("utveksling", aar, tid)}
+    info["utveksling_faktisk"] = {"NO": -_tabell("utveksling", aar, tid, kilde)}
+    info["kilde"] = kilde
     if med_sverige:
-        info["utveksling_faktisk"]["SE"] = -_privat("utveksling_sverige", aar, tid)
+        info["utveksling_faktisk"]["SE"] = -_tabell("utveksling_sverige", aar, tid, kilde)
     if med_sverige:
-        se = sverige(aar, tid)
+        se = sverige(aar, tid, kilde)
         fb, vind, annet = pd.concat([fb, se["forbruk"]], axis=1), pd.concat([vind, se["vind"]], axis=1), pd.concat([annet, se["annet"]], axis=1)
         reg, ureg = pd.concat([reg, se["tilsig_reg"]], axis=1), pd.concat([ureg, se["tilsig_ureg"]], axis=1)
         effekt, magasin = pd.concat([effekt, se["effekt"]]), pd.concat([magasin, se["magasin"]])

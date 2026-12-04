@@ -13,7 +13,9 @@ Bygger på erfaringene fra [KraftsystemSimulator](../KraftsystemSimulator) (Ener
 | `notater/` | Vurderinger av eksisterende modeller og datasett |
 | `kraftnorge/` | Selve modellen (Python-pakke): inndata og sonemodell |
 | `verktoy/` | Skript for å hente og bearbeide data, kalibrere og validere |
-| `data/privat/` | Data med begrenset lisens (bare intern bruk, holdes utenfor git) |
+| `data/entsoe/` | Data fra ENTSO-E (hentes med `verktoy/hent_entsoe.py`, holdes utenfor git) |
+| `data/resultater/` | Modellresultater som bygger på ENTSO-E, NVE og SSB (kan deles med kildehenvisning) |
+| `data/privat/` | Data med begrenset lisens og valideringen mot dem (bare intern bruk, holdes utenfor git) |
 | `data/referanse/` | Referansetall fra NVE (kraftverk, magasinstatistikk) |
 | `data/vannkraft/` | Vannkraft samlet per prisområde (laget av `verktoy/samle_vannkraft.py`) |
 | `eksterne_data/` | Nedlastede datasett og kode fra andre (holdes utenfor git) |
@@ -45,13 +47,17 @@ python verktoy/kalibrer_magasin.py     # skalering til NVE og kalibrering mot ma
 python verktoy/hent_entsoe.py --test   # sjekk ENTSO-E-nøkkelen (entsoe_token.txt, se under)
 python verktoy/hent_entsoe.py 2023     # priser, forbruk, produksjon, flyt, magasin for NO1–NO5 og SE1–SE4 → data/entsoe/
 python verktoy/hent_entsoe.py 2023 --land sverige   # bare de svenske områdene (flettes inn)
-python verktoy/hent_energy_charts.py 2023   # (midlertidig) priser, produksjon og utveksling for Norge og Sverige, bare intern bruk → data/privat/
+python verktoy/hent_entsoe.py 2022 2024 --bare priser   # profilår for krise og lav
+python verktoy/hent_entsoe.py 2022 2023 2024 --land nabo --bare forbruk produksjon   # været i nabolandene (kontinentpriser per værår)
+python verktoy/hent_energy_charts.py 2023   # (valgfritt) faktiske nordiske priser til valideringen, bare intern bruk → data/privat/
 python verktoy/valider_2023.py         # kjør sonemodellen for 2023 og sammenlign → data/privat/
 python verktoy/valider_2023.py --sdp   # samme, med vannverdikurver fra SDP (eksperimentelt)
 python verktoy/valider_2023.py --sverige   # med SE1–SE4 som egne områder (kan kombineres med --sdp)
 python verktoy/valider_2023.py --sverige --system --ntc   # vannverdier for hele systemet og NTC time for time (--system2: nord og sør)
 python verktoy/sjekk_kapasitet.py 2023   # FRAM-kapasitet mot ENTSO-Es flyt og NTC
-python verktoy/scenarioer.py            # standardscenarioene krise, normal, lav (--forventning: 3 × 3)
+python verktoy/scenarioer.py            # standardscenarioene krise, normal, lav (--forventning: 3 × 3) → data/resultater/
+python verktoy/scenarioer.py --vaeraar  # over værårene 1991–2019 (--rekke: etter hverandre)
+python verktoy/utbygging.py             # utbygging i Norge, på plass eller ventet (--vaeraar)
 ```
 
 ## ENTSO-E

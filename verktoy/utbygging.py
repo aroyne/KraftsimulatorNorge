@@ -6,7 +6,7 @@ For hver utbygging kjøres scenarioet (standard: normal) tre ganger:
   - forventet: dagens system i år, men utbyggingen ventes i årene etter (vannverdiene regnes med den)
   - på plass:  utbyggingen er der i år (og i årene etter)
 
-Resultatene legges i data/privat/scenarioer/ (grunnlaget bygger på Energy-Charts).
+Resultatene legges i data/resultater/scenarioer/ (grunnlaget er ENTSO-E, NVE og SSB; kan deles med kildehenvisning).
 
 Kjør:  python verktoy/utbygging.py [scenario]
        python verktoy/utbygging.py [scenario] --vaeraar   # over værårene 1991–2019 (færre utbygginger, ca. 20 min)
@@ -22,7 +22,7 @@ from kraftnorge import DATA, inndata, scenario, utbygging  # noqa: E402
 
 NAVN = next((a for a in sys.argv[1:] if a in scenario.SCENARIOER), "normal")
 VAERAAR = "--vaeraar" in sys.argv
-UT = DATA / "privat" / "scenarioer"
+UT = inndata.resultatmappe("scenarioer")
 FORDELING = {"NO2": 0.5, "NO3": 0.2, "NO4": 0.3}  # ny vind: mest havvind i sør, resten på land i Midt- og Nord-Norge
 
 

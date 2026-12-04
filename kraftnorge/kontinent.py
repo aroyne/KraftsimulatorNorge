@@ -230,7 +230,7 @@ def _raa_faktor(tid, refaar, vaeraar):
     for n, f in FRAM_NAVN.items():
         if n not in eps:
             continue
-        fa = faktisk(n, refaar).reindex(tid).interpolate(limit_direction="both")
+        fa = inn.paa_tidsakse(faktisk(n, refaar), tid)
         vind, sol = _fram_vind_sol(f, refaar, vaeraar, tid)
         if sv is not None:
             vind, sol = _demp(vind, sv.at[n, "vind"], tid), _demp(sol, sv.at[n, "sol"], tid)
@@ -259,7 +259,8 @@ def normering(tid, refaar):
     nok = (refaar, tid[0], len(tid))
     if nok not in _NORMERING:
         aar = range(NORMALPERIODE[0], NORMALPERIODE[1] + 1)
-        pris = _les(refaar, "priser.csv").reindex(tid).interpolate(limit_direction="both")
+        from kraftnorge.inndata import paa_tidsakse
+        pris = paa_tidsakse(_les(refaar, "priser.csv"), tid)
         rad = []
         for a in aar:
             f = _raa_faktor(tid, refaar, a)
@@ -276,7 +277,7 @@ def faktor(tid, refaar, vaeraar):
 
 def vaerpriser(d, vaeraar, refaar=None):
     """Nabolandenes priser i d (scenarioets nivå og referanseårets timeform) justert til værårets vær."""
-    refaar = refaar or d.tid[0].year
+    refaar = refaar or d.info.get("profilaar") or d.tid[0].year
     return _bruk(d.nabopriser, faktor(d.tid, refaar, vaeraar))
 
 
@@ -305,6 +306,6 @@ def normalpriser(d, refaar=None):
     Brukes til vannverdiene, slik at de ser samme sesongform som værårene (referanseårets eget vær, f.eks.
     vindfulle måneder, er tatt ut)."""
     from kraftnorge.inndata import NORMALPERIODE
-    refaar = refaar or d.tid[0].year
+    refaar = refaar or d.info.get("profilaar") or d.tid[0].year
     aar = range(NORMALPERIODE[0], NORMALPERIODE[1] + 1)
     return _bruk(d.nabopriser, sum(faktor(d.tid, refaar, a) for a in aar) / len(aar))
