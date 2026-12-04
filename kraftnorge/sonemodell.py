@@ -40,6 +40,11 @@ MAKS_JUSTERING_SYSTEM = 5.0
 # Budkurve: regulert vannkraft i hvert område byr inn i BUDTRINN like store deler, til vannverdien ×
 # exp(BUDSPREDNING × z) (z: normalfordelte kvantiler; 0,5 gir 0,52–1,93 × vannverdien). Etterligner at
 # kraftverkene har ulike vannverdier. Testet mot 2023 og 2022 (0,5–0,7 best), se notater/kapasitet_ntc.md.
+# Med vannverdier fra systemSDP flyttes hele budkurven opp med BUDSENTRERING_SYSTEM. Uten den bruker budkurven mer vann
+# enn SDP-ens egen politikk (de billigste delene produserer i timer med lav pris), og et normalt år ender ca. 6
+# prosentpoeng lavere enn det startet. Med ett bud treffer timemodellen politikken. Kalibrert på 1993, 1999 og 2014
+# i normalscenarioet: ×1,2 gir 61,9 %, ×1,3 gir 64,0 %, politikken 63,4 % (start 63 %). Se notater/scenarioer.md.
+BUDSENTRERING_SYSTEM = 1.27
 BUDTRINN = 5
 BUDSPREDNING = 0.5
 
@@ -130,7 +135,7 @@ def simuler_iterativt(d, sigma=SIGMA, beta=BETA, uker=HORISONT_UKER, alfa=0.0, i
 
 
 def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=12, vannverdier=None, laast=None,
-            systemverdi=None, budtrinn=BUDTRINN, budspredning=BUDSPREDNING):
+            systemverdi=None, budtrinn=BUDTRINN, budspredning=BUDSPREDNING, budsentrering=None):
     """Ett år, time for time.
 
     pref: forventet pris per område (DataFrame) eller None (nabolandenes referansepris for alle).
@@ -149,6 +154,7 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     budtrinn, budspredning: regulert vannkraft i hvert område byr inn i «budtrinn» like store deler, til
           vannverdien × exp(budspredning × z), der z er normalfordelte kvantiler. Etterligner at
           kraftverkene i et område har ulike vannverdier. budtrinn = 1: én vannverdi for hele området (før).
+    budsentrering: hele budkurven ganges med dette (standard BUDSENTRERING_SYSTEM med systemverdi, ellers 1).
     """
     n = len(d.tid)
     Z = len(d.omraader)
@@ -162,6 +168,9 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     B = budtrinn
     from scipy.stats import norm as _normal
     budfaktor = np.exp(budspredning * _normal.ppf((np.arange(B) + 0.5) / B)) if B > 1 else np.ones(1)
+    if budsentrering is None:  # standard: sentrering bare med systemSDP og budkurve
+        budsentrering = BUDSENTRERING_SYSTEM if (systemverdi is not None and B > 1) else 1.0
+    budfaktor = budfaktor * budsentrering
     ZB = Z * B
     i_reg, i_ureg, i_fast, i_udekket, i_flyt = 0, ZB, ZB + Z, ZB + 2 * Z, ZB + 3 * Z
     i_seg = ZB + 3 * Z + nl

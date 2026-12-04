@@ -32,14 +32,16 @@ prisene på kontinentet og av forventningene. Simulatoren får tre faste pakker.
 | | Krise | Normal | Lav |
 |---|---|---|---|
 | Prisnivå kontinent | 200 | 80 | 40 |
-| Snittpris Norge (forbruksvektet) | 155 | 54 | 22 |
-| NO2 / NO4 | 168 / 143 | 57 / 50 | 23 / 21 |
-| SE1 / SE3 | 143 / 152 | 51 / 54 | 21 / 23 |
-| Vinter / sommer, Norge | 191 / 121 | 66 / 42 | 27 / 18 |
-| Nettoeksport Norge (TWh) | 18 | 27 | 31 |
-| Fylling Norge 1. oktober / 31. desember (%) | 77 / 62 | 72 / 52 | 69 / 47 |
+| Snittpris Norge (forbruksvektet) | 177 | 63 | 26 |
+| NO2 / NO4 | 189 / 167 | 66 / 60 | 27 / 25 |
+| SE1 / SE3 | 164 / 170 | 60 / 63 | 26 / 27 |
+| Vinter / sommer, Norge | 217 / 139 | 77 / 50 | 32 / 21 |
+| Vannkraft Norge (TWh) | 129 | 140 | 146 |
+| Nettoeksport Norge (TWh) | 11 | 21 | 28 |
+| Laveste fylling / fylling 31. desember, Norge (%) | 23 / 71 | 19 / 59 | 17 / 51 |
 
-Norge ligger på 55–80 % av prisnivået på kontinentet. I krisen sparer produsentene vann (mindre eksport, fullere
+Med sentrert budkurve (se «Værårene etter hverandre»); før sentreringen var snittprisen 155 / 54 / 22.
+Norge ligger på 65–90 % av prisnivået på kontinentet. I krisen sparer produsentene vann (mindre eksport, fullere
 magasiner ved nyttår); i lavprisscenarioet bruker de vannet nå, før prisene faller videre.
 
 ### Prisnivå og forventning hver for seg
@@ -48,13 +50,13 @@ Snittpris i Norge (EUR/MWh), prisnivå på kontinentet (rader) mot forventning (
 
 | Prisnivå \ forventning | Krise (×1,6) | Normal (×1) | Lav (×0,6) |
 |---|---|---|---|
-| Krise (200) | **155** | 127 | 102 |
-| Normal (80) | 66 | **54** | 42 |
-| Lav (40) | 35 | 28 | **22** |
+| Krise (200) | **177** | 148 | 117 |
+| Normal (80) | 76 | **63** | 50 |
+| Lav (40) | 41 | 33 | **26** |
 
-- **Forventningen alene flytter prisen i Norge med omtrent ±20–25 %**, med samme andel på alle prisnivåer.
-- Et normalt år med frykt for krise gir 66 mot 54: prisen stiger før noe har skjedd (som i 2022).
-- En krise som ventes å gå over gir 102 mot 155: vannet brukes mens prisene er høye.
+- **Forventningen alene flytter prisen i Norge med omtrent ±20 %**, med samme andel på alle prisnivåer.
+- Et normalt år med frykt for krise gir 76 mot 63: prisen stiger før noe har skjedd (som i 2022).
+- En krise som ventes å gå over gir 117 mot 177: vannet brukes mens prisene er høye.
 
 ## Over værårene 1991–2019
 
@@ -129,27 +131,30 @@ kontinentpris per værår også i vannverdiene (standard):
 
 | | Krise | Normal | Lav |
 |---|---|---|---|
-| Snittpris Norge (EUR/MWh) | 148 (128–175) | 52 (45–65) | 21 (17–32) |
-| NO2 | 167 (141–187) | 60 (49–70) | 25 (19–32) |
-| NO4 | 140 (111–157) | 50 (39–58) | 20 (15–26) |
-| Vinter / sommer, Norge | 174 / 120 | 61 / 42 | 25 / 17 |
-| Vannkraft Norge (TWh) | 140 (130–144) | 148 (138–152) | 152 (142–156) |
-| Nettoeksport Norge (TWh) | 21 (9–26) | 30 (18–33) | 34 (22–38) |
-| Laveste fylling Norge (%) | 24 (14–29) | 22 (12–27) | 21 (10–26) |
-| Fylling 31. desember (%) | 66 (47–86) | 56 (37–81) | 51 (31–76) |
+| Snittpris Norge (EUR/MWh) | 169 (145–197) | 61 (53–74) | 25 (21–35) |
+| NO2 | 185 (160–205) | 68 (58–78) | 29 (23–37) |
+| NO4 | 164 (132–183) | 59 (47–68) | 24 (19–31) |
+| Vinter / sommer, Norge | 200 / 137 | 72 / 49 | 30 / 20 |
+| Vannkraft Norge (TWh) | 133 (122–137) | 142 (132–146) | 148 (139–152) |
+| Nettoeksport Norge (TWh) | 14 (2–20) | 24 (12–28) | 31 (19–34) |
+| Laveste fylling Norge (%) | 29 (19–32) | 25 (15–29) | 23 (12–28) |
+| Fylling 31. desember (%) | 74 (56–89) | 63 (44–85) | 55 (36–80) |
+
+Med sentrert budkurve (se «Værårene etter hverandre» under). Før sentreringen var medianen 148 / 52 / 21; tabellene
+lenger ned som er regnet før sentreringen, er merket.
 
 - **Været gir omtrent ±15–25 % rundt medianen** (10–90 %): mindre enn forskjellen mellom forventningene (±20–25 %) og
   mye mindre enn forskjellen mellom prisnivåene. Det tørreste året (1996) er dyrest i alle tre scenarioene.
-- **Sammenhengende vær gjør ytterpunktene tydeligere, men flytter ikke medianen.** Med bare tilsig (1991–2020,
+- **Sammenhengende vær gjør ytterpunktene tydeligere, men flytter ikke medianen** (regnet før sentreringen). Med bare tilsig (1991–2020,
   `--vaeraar --bare-tilsig`) var medianen 148 / 51 / 20. Standardavviket mellom årene øker med ca. 30 % (krise 17 → 21,
   normal 7,6 → 9,8, lav 4,8 → 7,1 EUR/MWh). Kalde, tørre år blir dyrere (2010 +16 i krisen, 1996 +8 i normal), og våte,
   vindfulle år blir billigere (2015 −11 i krisen). Rekkefølgen mellom årene er nesten den samme (korrelasjon 0,98–0,99).
-- **Kontinentpriser som følger været endrer eksporten, ikke prisen i Norge.** Med faste kontinentpriser
+- **Kontinentpriser som følger været endrer eksporten, ikke prisen i Norge** (regnet før sentreringen). Med faste kontinentpriser
   (`--fast-kontinent`) er standardavviket i snittprisen i Norge det samme (krise 21,4 mot 21,5, normal 9,8 mot 9,6).
   Det som endres er eksport og magasin: det våte, vindfulle 2015 gir 4–6 TWh mindre eksport og 4 prosentpoeng fullere
   magasiner ved nyttår, fordi kontinentet er billigere. Prisen i Norge settes av vannverdiene, og de avhenger av
   fyllingen, ikke av hvor dyrt kontinentet er det året.
-- **Kontinentpris per værår også i vannverdiene** (standard; `--sdp-vaer=kontinent|alt|ingen`, `systemsdp.beregn(vaer=...)`): hvert
+- **Kontinentpris per værår også i vannverdiene** (regnet før sentreringen; standard; `--sdp-vaer=kontinent|alt|ingen`, `systemsdp.beregn(vaer=...)`): hvert
   tilsigsscenario i SDP-en får kontinentprisene (og med `alt` også vind og forbruk i Norden) fra samme værår, slik at
   vannverdien i en tørr klasse er snittet over år som er både tørre og dyre. Resultat (median, standardavvik mellom
   årene i parentes):
@@ -186,24 +191,43 @@ kontinentpris per værår også i vannverdiene (standard):
 `python verktoy/scenarioer.py --rekke` (`scenario.kjor_rekke`): værårene 1991–2019 i den rekkefølgen de kom, med
 fyllingen ved slutten av ett år som startfylling neste år (første år: normal fylling, 68 %). Ca. 5 minutter per scenario.
 
-| Snittpris Norge (EUR/MWh) | Median (10–90 %) | Standardavvik | Maks | Laveste fylling (%) |
-|---|---|---|---|---|
-| Krise, uavhengige | 148 (128–175) | 22 | 210 | 10 |
-| Krise, etter hverandre | 151 (128–199) | 26 | 206 | 5 |
-| Normal, uavhengige | 52 (45–65) | 10 | 89 | 8 |
-| Normal, etter hverandre | 64 (53–124) | 28 | 147 | 2 |
-| Lav, uavhengige | 21 (17–32) | 8 | 56 | 6 |
-| Lav, etter hverandre | 51 (27–122) | 36 | 142 | 1 |
+**Første kjøring avslørte en ubalanse.** Med uavhengige år endte magasinene i snitt lavere enn de startet (normal
+57 % mot 68 %), og etter hverandre sank fyllingen 1. januar til rundt 50 %. Tørre år på rad ga da 130–147 EUR/MWh i
+normalscenarioet og magasiner nær tomme.
 
-- **Tørre år etter hverandre blir svært dyre:** i normalscenarioet gir 1996–97, 2002–04 og 2010–11 130–147 EUR/MWh,
-  med magasiner nær tomme. I lavscenarioet blir prisen i Norge over tre ganger kontinentets (140 mot 40).
-- **Men det kommer mest av en ubalanse i modellen.** Med uavhengige år ender magasinene i snitt lavere enn de
-  startet: krise 65 %, normal 57 % og lav 52 %, mot 68 % ved start. Bare krisen er i balanse. Etter hverandre
-  synker fyllingen 1. januar derfor til rundt 50 % i normal og 45 % i lav, og når tørre år kommer, er det lite å gå på.
-  - I normal er det en ren modellfeil: SDP-en er syklisk og regner med at året går i balanse, men timemodellen
-    bruker ca. 11 prosentpoeng (ca. 9 TWh) mer vann per år.
-  - I lav og krise kommer det i tillegg av forventningen: «prisene faller videre neste år» (×0,6) gjentas hvert år,
-    selv om de aldri faller. For én enkelt år er det en rimelig forventning, men ikke for 29 år på rad.
+**Årsaken var budkurven.** Diagnose (normalscenarioet):
+- Vannregnskapet stemmer: tilsiget i SDP-en og i timemodellen er det samme, og flomtapet er nesten null. Norge og
+  Sverige tappes like mye.
+- SDP-ens egen politikk (det samlede magasinet simulert framover med SDP-ens vannverdier og verdikurver) går i balanse:
+  61,6 % ved årets slutt i snitt over 1991–2019, mot 63 % ved start (Norge og Sverige samlet).
+- Timemodellen med én vannverdi per område treffer politikken (62,7 mot 63,4 % i 1993, 1999 og 2014). Med budkurven
+  ender den 6 prosentpoeng lavere: de billigste delene av budkurven (ned til 0,53 × vannverdien) produserer i timer
+  med lav pris, og samlet brukes det mer vann enn SDP-en regner med. Justeringen per område er ikke årsaken (uten den
+  blir det verre).
+
+**Rettingen:** med vannverdier fra SDP-en flyttes hele budkurven opp med `BUDSENTRERING_SYSTEM = 1,27`
+(`sonemodell.simuler(budsentrering=...)`). ×1,2 ga 61,9 % og ×1,3 64,0 %, mot politikkens 63,4 %. Regelen er ikke
+endret. Valideringen av 2023 med systemSDP og NTC ble bedre: snitt avvik i månedspris / fylling 25,8 / 10,1 → 21,1 /
+7,4 (Norge) og 18,0 / 8,8 → 18,3 / 6,6 (med Sverige).
+
+Etter rettingen:
+
+| Snittpris Norge (EUR/MWh) | Median (10–90 %) | Standardavvik | Maks | Fylling 1. jan, snitt (%) |
+|---|---|---|---|---|
+| Krise, uavhengige | 169 (145–197) | 24 | 228 | 68 |
+| Krise, etter hverandre | 158 (124–200) | 28 | 214 | 76 |
+| Normal, uavhengige | 61 (53–74) | 10 | 90 | 68 |
+| Normal, etter hverandre | 65 (55–88) | 13 | 98 | 62 |
+| Lav, uavhengige | 25 (21–35) | 7 | 51 | 68 |
+| Lav, etter hverandre | 34 (26–68) | 20 | 109 | 51 |
+
+- **Normal er nå nesten i balanse:** et år ender i snitt på 63 % (Norge), og etter hverandre ligger fyllingen 1. januar
+  rundt 62 %. Året etter et tørt år blir 20–25 EUR/MWh dyrere enn
+  hver for seg (1997, 2003–04, 2011: 78–98), fordi det starter med 31–47 % fylling, men ikke ekstremt (maks 98).
+- **Krise og lav er ikke i balanse, fordi forventningen gjentas hvert år:** «prisene stiger videre» (×1,6) holder
+  igjen vann hvert år (fyllingen stiger mot 76 %), og «prisene faller videre» (×0,6) tapper hvert år (mot 51 %, med
+  tørre perioder opp mot 109 EUR/MWh, nesten tre ganger kontinentet). For ett enkelt år er forventningen rimelig, men ikke
+  for 29 år på rad. Det må avklares hvordan forventningen skal virke over flere år.
 
 ## Utbygging i Norge trekker forventningen ned
 
@@ -226,23 +250,23 @@ forbruk er flatt over året.
 
 | Utbygging | Snittpris Norge, forventet | Snittpris Norge, på plass | Nettoeksport, forventet / på plass (TWh) |
 |---|---|---|---|
-| Ingen | 54 | 54 | 27 |
-| +10 TWh vind | 49 | 43 | 30 / 36 |
-| +20 TWh vind | 44 | 32 | 32 / 44 |
-| +40 TWh vind | 36 | 10 | 37 / 57 |
-| +20 TWh forbruk (industri) | 63 | 73 | 21 / 9 |
-| +20 TWh vind og +20 TWh forbruk | 54 | 54 | 27 / 27 |
-| +1400 MW kabel NO2–DE | 56 | 58 (NO2 65) | 25 / 27 |
+| Ingen | 63 | 63 | 21 |
+| +10 TWh vind | 57 | 51 | 25 / 31 |
+| +20 TWh vind | 51 | 38 | 29 / 41 |
+| +40 TWh vind | 39 | 13 | 35 / 56 |
+| +20 TWh forbruk (industri) | 73 | 84 | 14 / 0 |
+| +20 TWh vind og +20 TWh forbruk | 63 | 63 | 21 / 21 |
+| +1400 MW kabel NO2–DE | 66 | 68 (NO2 73) | 19 / 20 |
 
-- **Forventningen alene gir omtrent halvparten av virkningen** for 10–20 TWh vind: 20 TWh ventet vind gir 19 % lavere
+- **Forventningen alene gir omtrent halvparten av virkningen** for 10–20 TWh vind: 20 TWh ventet vind gir 20 % lavere
   pris før en eneste ny turbin er på plass. Det er omtrent like mye som å vente at prisene på kontinentet faller med
-  40 % (lav forventning, ×0,6, gir 42).
-- Produsentene bruker mer vann nå når de venter ny vind (vannkraften øker fra 145 til 151 TWh med 20 TWh ventet
-  vind), eksporterer mer og går inn i neste år med tommere magasiner (46 mot 52 % ved nyttår).
+  40 % (lav forventning, ×0,6, gir 50).
+- Produsentene bruker mer vann nå når de venter ny vind (vannkraften øker fra 140 til 147 TWh med 20 TWh ventet
+  vind), eksporterer mer og går inn i neste år med tommere magasiner (50 mot 59 % ved nyttår).
 - Ventet nytt forbruk virker motsatt: 20 TWh ventet industri gir 16 % høyere pris nå, og vannet spares.
 - Vind og forbruk som veier hverandre opp, gir nesten ingen endring.
 - En ny kabel til Tyskland trekker prisen opp i Norge, mest i NO2; forventningen alene gir ca. halvparten.
-- Med 40 TWh ny vind på plass og dagens kabler blir det store overskudd, og prisen faller mot 10 EUR/MWh. Da må
+- Med 40 TWh ny vind på plass og dagens kabler blir det store overskudd, og prisen faller mot 13 EUR/MWh. Da må
   eksporten gjennom kablene, og nabolandenes prisfunksjon (β) bestemmer hvor mye prisen faller.
 
 ### Over værårene
@@ -252,20 +276,21 @@ forbruk og kontinentpriser fra samme værår). Snittpris i Norge (EUR/MWh):
 
 | | Median (10–90 %) | Standardavvik | 1996 (tørt) | 2015 (vått) | Laveste fylling (%) |
 |---|---|---|---|---|---|
-| Ingen utbygging | 52 (45–65) | 10,4 | 89 | 43 | 22 |
-| +20 TWh vind, ventet | 42 (35–62) | 13,7 | **93** | 32 | 20 |
-| +20 TWh vind, på plass | 31 (24–46) | 10,4 | 66 | 22 | 24 |
-| +20 TWh forbruk, ventet | 60 (53–71) | 8,7 | 86 | 50 | 24 |
-| +20 TWh forbruk, på plass | 70 (63–83) | 12,2 | 114 | 61 | 21 |
+| Ingen utbygging | 61 (53–74) | 10,0 | 90 | 50 | 25 |
+| +20 TWh vind, ventet | 50 (41–67) | 12,4 | **90** | 39 | 22 |
+| +20 TWh vind, på plass | 38 (29–53) | 11,0 | 71 | 27 | 26 |
+| +20 TWh forbruk, ventet | 70 (61–81) | 9,3 | 95 | 58 | 28 |
+| +20 TWh forbruk, på plass | 80 (73–92) | 9,3 | 108 | 70 | 26 |
 
-- **Ventet vind gjør systemet mer sårbart for et tørt år.** Medianprisen faller (52 → 42), men spredningen øker
-  (standardavvik 10 → 14), og i det tørre 1996 blir prisen *høyere* enn uten utbygging (93 mot 89). Produsentene
-  bruker vannet tidligere fordi de venter billig kraft senere, magasinene blir lavere (laveste fylling 20 mot 22 %), og
-  når tilsiget svikter før vinden er på plass, er det mindre vann igjen.
-- **Ventet forbruk virker motsatt:** vann spares, spredningen blir mindre (9), og det tørre året blir billigere enn
-  uten (86 mot 89), selv om snittprisen er høyere.
-- **På plass** flytter hele fordelingen uten å endre spredningen for vind (10,4); for forbruk øker spredningen, og det
-  tørre året blir mye dyrere (114).
+(Med sentrert budkurve. Før sentreringen ble det tørre 1996 dyrere med ventet vind enn uten, 93 mot 89.)
+
+- **Ventet vind gjør systemet mer sårbart for et tørt år.** Medianprisen faller (61 → 50), men spredningen øker
+  (standardavvik 10,0 → 12,4), og i det tørre 1996 blir prisen like høy som uten utbygging (90), mens alle andre år blir
+  billigere. Produsentene bruker vannet tidligere fordi de venter billig kraft senere, magasinene blir lavere (laveste
+  fylling 22 mot 25 %), og når tilsiget svikter før vinden er på plass, er det mindre vann igjen.
+- **Ventet forbruk virker motsatt:** vann spares og spredningen blir mindre (9,3); det tørre året blir bare litt dyrere
+  enn uten (95 mot 90), selv om snittprisen er 9 høyere.
+- **På plass** flytter hele fordelingen med omtrent samme spredning.
 
 ## Begrensninger
 
