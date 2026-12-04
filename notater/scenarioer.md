@@ -78,7 +78,11 @@ følger værået (`systemsdp.med_klasse`). Ca. 3–4 minutter per scenario med p
 
 Hvert naboland (DE-LU, DK1, DK2, NL, PL, FI, LT; GB følger NL) får en døgnfaktor på prisen:
 
-  pris_værår = pris_referanse × exp(ε · (RL_værår − RL_referanse) / snittforbruk)
+  faktor = exp(ε · (RL_værår − RL_referanse) / snittforbruk), holdt mellom 1/2 og 2
+  pris_værår = pris_referanse + døgnsnittet av pris_referanse × (faktor − 1)
+
+Alle timene i døgnet flyttes med samme beløp (et tillegg), slik at forskjellen mellom timene i døgnet er som i
+referanseåret. Å gange hver time med faktoren forsterket også forskjellen mellom timene.
 
 der RL er residuallasten (forbruk − vind − sol). RL_referanse er referanseårets faktiske døgnverdier fra ENTSO-E. RL_værår
 er det samme med vind og sol fra FRAMs værårsprofiler og forbruket justert med værårets temperaturavvik (som for Norge).
@@ -93,30 +97,46 @@ Referanseårets eget vær byttes altså ut med værårets; timeformen beholdes.
   | R² | 0,70 | 0,41 | 0,49 | 0,53 | 0,55 | 0,42 | 0,48 |
 
   For Tyskland: residuallast 10 % av snittforbruket over det normale gir ca. 20 % høyere døgnpris.
+- **Døgnsvingningen er kalibrert** i to trinn, slik at prisene i værårene ikke svinger mer fra døgn til døgn enn de
+  faktiske prisene:
+  1. FRAMs vind- og solprofiler svinger mer fra døgn til døgn enn den samlede produksjonen i landene (ENTSO-E
+     2019–2023). Avviket fra månedssnittet skaleres ned (`kontinent.svingning()`; vind i Tyskland ×0,88, Finland ×0,82).
+  2. ε dempes per land slik at døgnsvingningen i prisen (standardavvik i døgnprisen delt på månedssnittet) i snitt
+     over værårene er som i referanseåret (`kontinent.demping()`, lagret i `data/entsoe/2023/kontinent_demping.csv`):
+
+     | | DE-LU | DK1 | DK2 | NL | PL | FI | LT |
+     |---|---|---|---|---|---|---|---|
+     | Demping av ε | 0,69 | 0,72 | 0,63 | 0,80 | 1,00 | 0,97 | 0,79 |
+     | Døgnsvingning 2023 | 0,36 | 0,42 | 0,47 | 0,33 | 0,25 | 0,79 | 0,38 |
+
+  Dette betyr mye: vannverdiene i SDP-en er følsomme for hvor mye kontinentprisen svinger fra døgn til døgn. Med
+  2023-priser uten døgnsvingning blir vannverdien i krisen (halv fylling) 211, med 2023-prisene 197, med
+  ukalibrerte værårspriser 183 og med kalibrerte 194 EUR/MWh. Prisene svinger mer når kontinentet har mye vind og sol, så dette
+  er også en reell mekanisme: mer svingning på kontinentet gir lavere vannverdier i Norge.
 - **Normering:** faktoren deles på det prisvektede snittet over 1991–2019, slik at snittprisen over værårene er
   scenarioets prisnivå. Uten normering falt prisnivået med 9 %: de dyreste døgnene i 2023 var vindstille og ble
   billigere med tilfeldig vær.
 - **Sesongform:** snittet over værårene gir også en annen sesongform enn 2023 (november–desember 2023 var vindfulle, så
-  normalvær gir ca. 18 % dyrere desember i Tyskland og ca. 12 % billigere sommer). Vannverdiene regnes derfor på
-  normalværsprofilen (`kontinent.normalpriser`), slik at de ser samme sesongform som værårene.
-- **Resultat for kontinentet:** prisnivået varierer 75–87 EUR/MWh i normalscenarioet (snitt 80). 1996 er dyrest
-  (+7 %), 2015 billigst (−6 %). Årsfaktoren i Tyskland har korrelasjon −0,62 med tilsiget i Norge: tørre år er også dyre
-  på kontinentet.
+  normalvær gir dyrere desember i Tyskland og billigere sommer). Det påvirker ikke vannverdiene merkbart.
+- **Resultat for kontinentet** (kalibrert): prisnivået varierer 191–215 EUR/MWh i krisen og 76–86 i normalscenarioet
+  (standardavvik 2,8 %). Det kalde 2010 er dyrest (+7 %), det våte og vindfulle 2000 billigst (−5 %). Prisnivået har
+  korrelasjon −0,74 med tilsiget i Norge: tørre år er også dyre på kontinentet.
 
 ### Resultat
 
-Median over værårene (10–90 % i parentes), med tilsig, vind, forbruk og kontinentpriser fra samme værår:
+Median over værårene (10–90 % i parentes), med tilsig, vind, forbruk og kontinentpriser fra samme værår, og
+kontinentpris per værår også i vannverdiene (standard):
 
 | | Krise | Normal | Lav |
 |---|---|---|---|
-| Snittpris Norge (EUR/MWh) | 147 (127–173) | 53 (45–65) | 21 (17–30) |
-| NO2 | 164 (139–183) | 60 (49–69) | 25 (19–32) |
-| NO4 | 142 (113–158) | 51 (40–59) | 20 (15–26) |
-| Vinter / sommer, Norge | 174 / 120 | 62 / 43 | 25 / 17 |
-| Vannkraft Norge (TWh) | 136 (126–140) | 145 (136–149) | 151 (141–155) |
-| Nettoeksport Norge (TWh) | 18 (6–22) | 27 (15–31) | 33 (21–37) |
-| Laveste fylling Norge (%) | 27 (16–31) | 23 (13–28) | 21 (11–27) |
-| Fylling 31. desember (%) | 70 (51–88) | 59 (40–83) | 52 (32–78) |
+| Snittpris Norge (EUR/MWh) | 148 (128–175) | 52 (45–65) | 21 (17–32) |
+| NO2 | 167 (141–187) | 60 (49–70) | 25 (19–32) |
+| NO4 | 140 (111–157) | 50 (39–58) | 20 (15–26) |
+| Vinter / sommer, Norge | 174 / 120 | 61 / 42 | 25 / 17 |
+| Vannkraft Norge (TWh) | 140 (130–144) | 148 (138–152) | 152 (142–156) |
+| Nettoeksport Norge (TWh) | 21 (9–26) | 30 (18–33) | 34 (22–38) |
+| Laveste fylling Norge (%) | 24 (14–29) | 22 (12–27) | 21 (10–26) |
+| Fylling 31. desember (%) | 66 (47–86) | 56 (37–81) | 51 (31–76) |
 
 - **Været gir omtrent ±15–25 % rundt medianen** (10–90 %): mindre enn forskjellen mellom forventningene (±20–25 %) og
   mye mindre enn forskjellen mellom prisnivåene. Det tørreste året (1996) er dyrest i alle tre scenarioene.
@@ -129,7 +149,7 @@ Median over værårene (10–90 % i parentes), med tilsig, vind, forbruk og kont
   Det som endres er eksport og magasin: det våte, vindfulle 2015 gir 4–6 TWh mindre eksport og 4 prosentpoeng fullere
   magasiner ved nyttår, fordi kontinentet er billigere. Prisen i Norge settes av vannverdiene, og de avhenger av
   fyllingen, ikke av hvor dyrt kontinentet er det året.
-- **Kontinentpris per værår også i vannverdiene** (`--sdp-vaer=kontinent`, `systemsdp.beregn(vaer=...)`): hvert
+- **Kontinentpris per værår også i vannverdiene** (standard; `--sdp-vaer=kontinent|alt|ingen`, `systemsdp.beregn(vaer=...)`): hvert
   tilsigsscenario i SDP-en får kontinentprisene (og med `alt` også vind og forbruk i Norden) fra samme værår, slik at
   vannverdien i en tørr klasse er snittet over år som er både tørre og dyre. Resultat (median, standardavvik mellom
   årene i parentes):
@@ -138,8 +158,10 @@ Median over værårene (10–90 % i parentes), med tilsig, vind, forbruk og kont
   |---|---|---|---|
   | Faste 2023-priser (kontinent fast også i timemodellen) | 149 (21,4) | 51 (9,8) | 20 (7,1) |
   | Normalværsprofil | 147 (21,5) | 53 (9,6) | 21 (7,5) |
-  | Kontinentpris per værår | 135 (21,3) | 49 (10,4) | 20 (8,2) |
-  | Kontinentpris, vind og forbruk per værår | 136 (21,9) | 49 (10,5) | 21 (8,0) |
+  | Kontinentpris per værår (faktor, ukalibrert) | 135 (21,3) | 49 (10,4) | 20 (8,2) |
+  | Kontinentpris, vind og forbruk per værår (ukalibrert) | 136 (21,9) | 49 (10,5) | 21 (8,0) |
+  | Kontinentpris per værår (tillegg, ukalibrert) | 138 (22,4) | 50 (10,7) | 21 (8,5) |
+  | **Kontinentpris per værår (tillegg, kalibrert)** | **148 (21,8)** | **52 (10,4)** | **21 (8,3)** |
 
   - Tilsigsklassene skiller nesten ikke mer enn før (2–3 EUR/MWh mellom tørt og vått ved halv fylling). Klassen
     bygger på tilsiget de siste 4 ukene, og det sier lite om kontinentprisen resten av året (tørr klasse: 1–2 %
@@ -149,26 +171,24 @@ Median over værårene (10–90 % i parentes), med tilsig, vind, forbruk og kont
     (standardavvik i log døgnpris innen måneden, Tyskland: 2023 0,47, normalvær 0,36, værårene 0,50). Med den ble
     vannverdiene for høye, og det ble brukt 2–4 TWh for lite vann. Med pris per værår er vannkraft, eksport og
     fylling tilbake på nivået med faste 2023-priser.
-  - Men prisnivået i krisen faller til 135 (mot 149). Timeprisene per værår svinger ca. 30 % mer enn i 2023
-    (standardavvik time for time i Tyskland 59 mot 45 EUR/MWh i normalscenarioet), fordi en døgnfaktor over 1 også
-    forsterker forskjellen mellom timene i døgnet, og 3–4 % av døgnene treffer grensen (×3 eller ×1/3). Mer svingning gir lavere
-    vannverdier i SDP-en. Dette er trolig delvis en metodefeil (se begrensninger).
+  - Ukalibrert falt prisnivået i krisen til 135–138: kontinentprisene svingte mer fra døgn til døgn enn de faktiske,
+    og det ga lavere vannverdier. Med kalibrert døgnsvingning er krisen tilbake på 148, og 1996 er dyrere enn med
+    faste priser i alle tre scenarioene (210 / 89 / 56 mot 209 / 83 / 48).
   - Vind og forbruk i Norden per værår i SDP-en («alt») endrer nesten ingenting og tar dobbelt så lang tid.
 - **Spredningen vokser utover året.** Alle værår starter med normal fylling, så januar er nesten lik; fra mai skiller
   tilsiget årene, og spredningen er størst i november–desember.
-- **Forventningen styrer hvor mye vann som brukes:** i krisen produseres 7–11 TWh mindre vannkraft enn i normal og lav,
-  eksporten er lavere, og magasinene er fullere ved nyttår (65 mot 52–57 %).
+- **Forventningen styrer hvor mye vann som brukes:** i krisen produseres 8–12 TWh mindre vannkraft enn i normal og lav,
+  eksporten er lavere, og magasinene er fullere ved nyttår (66 mot 51–56 %).
 - Flomtap er nesten null; vannet brukes i alle scenarioene.
 
 ## Begrensninger
 
 - Sol i Norden varierer ikke mellom værårene. Den installerte vindkraften og forbruksnivået er fra grunnlaget.
 - Temperaturfølsomheten i forbruket (0,5) er et skjønn; FRAMs værårsprofiler alene gir urealistisk høy topplast.
-- Vannverdiene vet ikke at et tørt år også pleier å være dyrt på kontinentet: SDP-en har tilsigsklasser, men samme
-  kontinentpris i alle klasser. Derfor gir kontinentprisene i værårene lite utslag i prisen i Norge.
-- Døgnfaktoren på kontinentet gir ca. 30 % mer svingning time for time enn i referanseåret: en faktor over 1 forsterker
-  også forskjellen mellom timene i døgnet, og exp er konveks. Alternativer: flytte døgnnivået med et tillegg
-  (EUR/MWh) i stedet for en faktor, eller en lavere grense enn ×3.
+- Tilsigsklassen (siste 4 uker) sier lite om kontinentprisen resten av året, så vannverdiene får bare litt med av at
+  tørre år også pleier å være dyre på kontinentet, selv med kontinentpris per værår i SDP-en.
+- Døgnsvingningen på kontinentet er kalibrert mot referanseåret. Svinger referanseåret uvanlig mye eller lite (2023
+  hadde mer enn 2019), følger det med; vannverdiene er følsomme for dette.
 - Kontinentprisene følger bare residuallasten i hvert land; tilgjengelighet for kjernekraft (som i Frankrike 2022),
   brenselspriser og flyt mellom nabolandene er ikke med. GB følger NL fordi GB mangler i ENTSO-E etter 2020.
 - Hvert værår simuleres for seg fra normal fylling; et tørt år etter et tørt år er ikke med.

@@ -33,12 +33,16 @@ FRAM_NAVN = {"DE-LU": "DEU", "DK1": "DK1", "DK2": "DK2", "NL": "NLD", "PL": "POL
 ERSTATNING = {"GB": "NL"}
 MED_TEMPERATUR = {"DEU", "DK1", "DK2", "NLD", "FIN"}  # har værårsprofil for forbruk i FRAM
 KALIBRERINGSAAR = (2019, 2020, 2021, 2023)
-MAKS_FAKTOR = 3.0  # døgnfaktoren holdes mellom 1/3 og 3
+MAKS_FAKTOR = 2.0  # døgnfaktoren holdes mellom 1/2 og 2
 # Hvordan døgnfaktoren brukes på timeprisene:
 #   «tillegg»: alle timene i døgnet flyttes med samme beløp, døgnsnitt × (faktor − 1). Døgnnivået blir det samme
 #              som med «faktor», men forskjellen mellom timene i døgnet er referanseårets.
 #   «faktor»:  hver time ganges med faktoren. Det forsterker også forskjellen mellom timene i døgnet.
 MAATE = "tillegg"
+# Skaler døgnsvingningen i FRAMs vind- og solprofiler til den observerte (svingning()).
+KALIBRER_SVINGNING = True
+# Demp ε slik at døgnsvingningen i prisene i snitt over værårene er som i referanseåret (demping()).
+DEMP_EPS = True
 
 _ENTSOE = {}
 
@@ -98,31 +102,139 @@ _EPS = {}
 
 
 def folsomhet():
-    """ε per land, kalibrert én gang per prosess."""
+    """ε per land fra kalibrer() (før demping), regnet én gang per prosess."""
     if not _EPS:
         _EPS.update(kalibrer()["ε"].to_dict())
     return _EPS
 
 
+def _cv(p, tid):
+    """Døgnsvingningen i en prisserie: standardavviket i døgnprisen, som avvik fra og delt på månedssnittet."""
+    x = pd.Series(np.asarray(p, float), index=tid).resample("D").mean()
+    m = x.groupby(x.index.month).transform("mean")
+    return float(((x - m) / m).std())
+
+
+_DEMPING = {}
+_PROVE = None  # demping som prøves under kalibreringen
+
+
+def demping(refaar):
+    """Demping av ε per land (0,2–1), slik at prisene i værårene i snitt svinger like mye fra døgn til døgn som i
+    referanseåret (_cv). Uten demping svinger de mer (Tyskland: 0,40 mot 0,36 i 2023), og mer svingning gir
+    merkbart lavere vannverdier i Norge. Lagres i data/entsoe/<refaar>/kontinent_demping.csv."""
+    global _PROVE
+    if refaar in _DEMPING:
+        return _DEMPING[refaar]
+    fil = DATA / "entsoe" / str(refaar) / "kontinent_demping.csv"
+    if fil.exists():
+        _DEMPING[refaar] = pd.read_csv(fil, index_col=0)["demping"]
+        return _DEMPING[refaar]
+    from kraftnorge.inndata import NORMALPERIODE, _tidsakse
+    tid = _tidsakse(refaar)
+    ref = _les(refaar, "priser.csv").reindex(tid).interpolate(limit_direction="both")
+    land = [n for n in FRAM_NAVN if n in folsomhet()]
+    maal = {n: _cv(ref[n].values, tid) for n in land}
+    lo, hi = pd.Series(0.2, index=land), pd.Series(1.0, index=land)
+    aar = range(NORMALPERIODE[0], NORMALPERIODE[1] + 1)
+    for _ in range(7):  # halvering, alle land samtidig
+        _PROVE = (lo + hi) / 2
+        _NORMERING.clear()
+        sim = {n: [] for n in land}
+        for a in aar:
+            p = _bruk(ref[land], faktor(tid, refaar, a))
+            for n in land:
+                sim[n].append(_cv(p[n].values, tid))
+        for n in land:
+            if np.mean(sim[n]) > maal[n]:
+                hi[n] = _PROVE[n]
+            else:
+                lo[n] = _PROVE[n]
+    _PROVE = None
+    _NORMERING.clear()
+    ut = ((lo + hi) / 2).rename("demping")
+    ut.to_frame().assign(cv_referanse=pd.Series(maal)).to_csv(fil, float_format="%.3f")
+    _DEMPING[refaar] = ut
+    return ut
+
+
+def _fram_vind_sol(f, refaar, vaeraar, tid):
+    """Vind og sol (relativ profil, snitt 1 over normalperioden) for et værår, time for time på «tid».
+    Vind er land og hav vektet med FRAM-kapasiteten i referanseåret."""
+    from kraftnorge import inndata as inn
+    vind = inn._vaerprofil("db10_wind/Wind.Generators.profiles.h5",
+                           [f"{f}_wind_onshore_stock_profile", f"{f}_wind_offshore_stock_profile"], vaeraar, tid)
+    kap = inn._fram("db10_wind/Wind.Generators.capacity.xlsx").set_index("ID")
+    k = inn._kolonne(kap, refaar)
+    w = np.array([kap.at[f"{f}_wind_onshore_stock_capacity", k], kap.at[f"{f}_wind_offshore_stock_capacity", k]])
+    w = np.where(np.isfinite(vind.values).all(axis=0), w, 0.0)
+    sol = inn._vaerprofil("db20_solar/Solar.Generators.profiles.h5", [f"{f}_solar_stock_profile"], vaeraar, tid)
+    return np.nan_to_num(vind.values) @ w / w.sum(), sol.values[:, 0]
+
+
+def _dognavvik_sd(x, tid):
+    """Standardavviket i døgnsnittet av x, regnet som avvik fra månedssnittet og delt på årssnittet."""
+    dg = pd.Series(np.asarray(x, float), index=tid).resample("D").mean()
+    return float((dg - dg.groupby(dg.index.month).transform("mean")).std() / dg.mean())
+
+
+def _demp(x, s, tid):
+    """Skalerer avviket i døgnsnittet fra månedssnittet med s (timeformen innen døgnet beholdes som tillegg)."""
+    x = pd.Series(np.asarray(x, float), index=tid)
+    dg = x.groupby(np.arange(len(tid)) // 24).transform("mean")
+    mnd = dg.groupby(tid.month).transform("mean")
+    return (x + (s - 1.0) * (dg - mnd)).values
+
+
+_SVINGNING = {}
+
+
+def svingning(aar=KALIBRERINGSAAR):
+    """Forholdet mellom observert døgnsvingning (ENTSO-E, kalibreringsårene) og døgnsvingningen i FRAMs
+    værårsprofiler (1991–2019), per land, for vind og sol. FRAMs profiler for én region svinger mer fra døgn til
+    døgn enn den samlede produksjonen i et land (f.eks. ca. 20 % mer for vind i Tyskland), og det gir
+    kontinentpriser som svinger for mye. Returnerer tabell (land × {vind, sol})."""
+    if not _SVINGNING:
+        from kraftnorge.inndata import NORMALPERIODE, _tidsakse
+        tid = _tidsakse(2023)
+        for n, f in FRAM_NAVN.items():
+            obs = {"vind": [], "sol": []}
+            for a in aar:
+                try:
+                    fa = faktisk(n, a)
+                except (FileNotFoundError, KeyError):
+                    continue
+                for t in obs:
+                    if fa[t].mean() > 1.0:
+                        obs[t].append(_dognavvik_sd(fa[t].values, fa.index))
+            fr = {"vind": [], "sol": []}
+            for a in range(NORMALPERIODE[0], NORMALPERIODE[1] + 1):
+                v, sl = _fram_vind_sol(f, 2023, a, tid)
+                fr["vind"].append(_dognavvik_sd(v, tid))
+                fr["sol"].append(_dognavvik_sd(sl, tid))
+            _SVINGNING[n] = {t: (np.mean(obs[t]) / np.mean(fr[t]) if obs[t] else 1.0) for t in obs}
+    return pd.DataFrame(_SVINGNING).T
+
+
 def _raa_faktor(tid, refaar, vaeraar):
     """Døgnfaktor før normering: exp(ε · ΔRL / snittforbruk), holdt mellom 1/MAKS_FAKTOR og MAKS_FAKTOR."""
     from kraftnorge import inndata as inn
-    eps = folsomhet()
+    eps = dict(folsomhet())
+    if _PROVE is not None:
+        eps = {n: e * _PROVE.get(n, 1.0) for n, e in eps.items()}
+    elif DEMP_EPS:
+        dm = demping(refaar)
+        eps = {n: e * dm.get(n, 1.0) for n, e in eps.items()}
+    sv = svingning() if KALIBRER_SVINGNING else None
     ut = {}
     for n, f in FRAM_NAVN.items():
         if n not in eps:
             continue
         fa = faktisk(n, refaar).reindex(tid).interpolate(limit_direction="both")
-        vind = inn._vaerprofil("db10_wind/Wind.Generators.profiles.h5",
-                               [f"{f}_wind_onshore_stock_profile", f"{f}_wind_offshore_stock_profile"], vaeraar, tid)
-        # vektet med FRAM-kapasiteten (land/hav), skalert til faktisk snittproduksjon i referanseåret
-        kap = inn._fram("db10_wind/Wind.Generators.capacity.xlsx").set_index("ID")
-        k = inn._kolonne(kap, refaar)
-        w = np.array([kap.at[f"{f}_wind_onshore_stock_capacity", k], kap.at[f"{f}_wind_offshore_stock_capacity", k]])
-        w = np.where(np.isfinite(vind.values).all(axis=0), w, 0.0)
-        vind_v = np.nan_to_num(vind.values) @ w / w.sum() * fa["vind"].mean()
-        sol = inn._vaerprofil("db20_solar/Solar.Generators.profiles.h5", [f"{f}_solar_stock_profile"], vaeraar, tid)
-        sol_v = sol.values[:, 0] * fa["sol"].mean()
+        vind, sol = _fram_vind_sol(f, refaar, vaeraar, tid)
+        if sv is not None:
+            vind, sol = _demp(vind, sv.at[n, "vind"], tid), _demp(sol, sv.at[n, "sol"], tid)
+        vind_v, sol_v = vind * fa["vind"].mean(), sol * fa["sol"].mean()
         forbruk_v = fa["forbruk"].values.copy()
         if f in MED_TEMPERATUR:
             avvik = inn._vaeravvik("db50_demand/Demand.Consumers.profiles.weatheryears.h5",
