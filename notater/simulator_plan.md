@@ -1,7 +1,7 @@
 # Simulatoren: plan for formidlingsverktøyet
 
 > Desember 2026. Utkast. Kode så langt: `scenario.ukeserier`, `scenario.kjor_vaeraar(detaljer=True)`,
-> `verktoy/forhandsberegn.py`.
+> `verktoy/forhandsberegn.py`, appen `apper/simulator/app.py` og `apper/bygg.py` (Shinylive).
 
 ## Målgruppe og valg
 
@@ -53,9 +53,58 @@ Modellen er for treg til å kjøre mens brukeren venter (ett værår tar ca. 1 m
 75 kombinasjoner × 29 værår, ca. 4 minutter per kombinasjon (5 timer). Ukeserier per kombinasjon og værår: pris per
 område og i Norge, kontinentpris, fylling, vannkraft, vind, forbruk og nettoeksport. Ca. 5 MB komprimert.
 
-Kjøres om natta 4.–5. desember 2026 (logg i `data/privat/logg/`).
+Kjørt 4.–5. desember 2026 (logg i `data/privat/logg/`). Hver kombinasjon tar ca. 80 sekunder på strøm (29 værår i
+parallell), altså ca. 1,5 time for hele rutenettet.
 
-### Skisse av appen
+### Appen (første utkast, `apper/simulator/app.py`)
+
+Kjør lokalt med `shiny run apper/simulator/app.py`, eller bygg den til nettleseren med `python apper/bygg.py --vis`
+(begge i energia-miljøet, som har shiny og shinylive). Den bygde appen (`bygg/`, ikke i git) er ca. 50 MB med
+Pyodide og kan legges på GitHub Pages. Den er testet i Chromium, både lokalt og bygd. Prisene vises i øre/kWh (fast
+kurs 11,5 kr/EUR), som engrospris uten nettleie og avgifter.
+
+Det som er med:
+
+- **Valg:** prisene i Europa (lav, normal, krise), ny kraftproduksjon (type og 10 eller 20 TWh), ny industri
+  (plassering og 10 eller 20 TWh), hvor du bor (Norge eller et prisområde) og været (alle værår, typisk, tørt 1996,
+  vått 2015).
+- **Nøkkeltall:** strømpris der du bor, endring fra i dag (uten utbygging) og nettoeksport.
+- **Figurer:** ukespris gjennom året med og uten utbyggingen, med Europa stiplet (median og 8 av 10 år som bånd, eller
+  ett værår), og årspris per værår med og uten utbyggingen.
+- **Forklaring i tekst:** hvorfor prisen endrer seg, nord mot sør, og tørre og våte år.
+
+Mangler: fyllingen, sortering av værårene etter tilsig, og et eget nord/sør-tall.
+
+### Resultatene (rutenettet, 5. desember 2026)
+
+Median over værårene, EUR/MWh (nord = snitt NO3/NO4, sør = snitt NO1/NO2/NO5), én utbygging om gangen:
+
+| Utbygging | Normal: Norge | nord | sør | Krise: Norge | nord | sør | Lav: Norge | nord | sør |
+|---|---|---|---|---|---|---|---|---|---|
+| Ingen | 59 | 50 | 65 | 159 | 145 | 174 | 23 | 20 | 27 |
+| Vind på land i nord, 10 TWh | 48 | 23 | 58 | 134 | 78 | 160 | 18 | 7 | 23 |
+| Vind på land i nord, 20 TWh | 38 | 7 | 52 | 113 | 29 | 151 | 11 | 2 | 17 |
+| Havvind i sør, 10 TWh | 43 | 40 | 48 | 130 | 123 | 141 | 14 | 14 | 17 |
+| Havvind i sør, 20 TWh | 26 | 29 | 28 | 95 | 98 | 101 | 8 | 9 | 7 |
+| Industri i nord, 10 TWh | 74 | 75 | 72 | 201 | 220 | 189 | 31 | 32 | 32 |
+| Industri i nord, 20 TWh | 112 | 153 | 76 | 341 | 514 | 191 | 48 | 66 | 35 |
+| Industri i sør, 10 TWh | 74 | 58 | 82 | 188 | 163 | 209 | 33 | 24 | 36 |
+| Industri i sør, 20 TWh | 86 | 64 | 95 | 219 | 180 | 239 | 40 | 28 | 45 |
+
+Retningen er rimelig: vind senker prisen mest der den bygges, industri øker den mest der den ligger, og nettet
+mellom nord og sør skiller områdene. **Men utslagene er trolig for store**, og det må sjekkes før appen vises fram:
+
+- **20 TWh havvind i sør halverer prisen** (59 → 26 i normal). Ekstra kraft som ikke kommer ut, presser vannverdiene
+  ned, og eksporten er begrenset av NTC-snittet, og nabolandenes pris faller lite per MW eksport (β). I virkeligheten
+  ville nok mer av kraften gått ut, eller kablene blitt utvidet. Sammenlign med utbygging.py og med analyser fra NVE
+  og Statnett.
+- **Industri i nord gir ekstreme priser i nord** (20 TWh: 153 i normal, 514 i krise). NO3 og NO4 har lite import,
+  så prisen settes av at vannet blir knapt. Ekte industri ville trolig vært noe fleksibel, og nettet ville blitt
+  bygget ut. En variant med mer nett nord–sør (som «Nett nord–sør» i `verktoy/utbygging.py`) bør med i rutenettet.
+- **Vind på land i nord gir nær null i nord** (20 TWh: 7 i normal, 2 i lav), som er rimelig når nettet er fullt,
+  men bør forklares (avkorting, lav pris for produsentene).
+
+### Opprinnelig skisse av appen
 
 - **Valg (venstre):** scenario, ny produksjon (type, plassering, mengde), ny industri (plassering, mengde), værår (eller
   «alle værår»), og hvilket prisområde brukeren vil se (sitt eget).

@@ -63,6 +63,13 @@ python verktoy/utbygging.py             # utbygging i Norge, på plass eller ven
 python verktoy/forhandsberegn.py        # rutenett av valg over værårene til simulatoren → data/resultater/simulator/
 ```
 
+Simulatoren (nettappen) trenger shiny og shinylive, f.eks. energia-miljøet fra KraftsystemSimulator:
+
+```bash
+shiny run apper/simulator/app.py        # lokalt
+python apper/bygg.py --vis              # bygget til nettleseren (Shinylive) → bygg/, klar for GitHub Pages
+```
+
 ## ENTSO-E
 
 Data fra [ENTSO-E Transparency Platform](https://transparency.entsoe.eu) kan gjenbrukes med kildeangivelse.
