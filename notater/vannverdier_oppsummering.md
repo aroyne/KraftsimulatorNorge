@@ -40,7 +40,7 @@ på områdene etter om de er fullere eller tommere enn systemet.
   og når eksportkablene er fulle, er ekstra vann verdt nesten null. Det holder vannverdiene nede i våte år, også før
   flommen kommer.
 - **Prisnivået på kontinentet er det klart viktigste:** krise / normal / lav (200 / 80 / 40 EUR/MWh på kontinentet)
-  gir 164 / 55 / 22 i Norge (ett år, NTC).
+  gir 168 / 58 / 24 i Norge (ett år).
 
 ## 2. Forventninger flytter prisen like mye som været
 
@@ -51,8 +51,8 @@ på områdene etter om de er fullere eller tommere enn systemet.
 - **Forventningen gjelder året den kommer.** Når værårene kjøres etter hverandre og prisene ikke stiger slik
   produsentene ventet, forsvinner virkningen året etter. Gjentas den hvert år, fyller krisen magasinene og lav tømmer
   dem, år for år.
-- **Ventet utbygging virker på samme måte:** 20 TWh ventet vind gir 29 % lavere pris før noe er bygget, fordi vann
-  som spares, møter mer vind senere. Ventet industri virker motsatt (+24 %).
+- **Ventet utbygging virker på samme måte:** 20 TWh ventet vind gir 24 % lavere pris før noe er bygget, fordi vann
+  som spares, møter mer vind senere. Ventet industri virker motsatt (+21 %).
 - **Ventet nett mellom områdene ser ikke vannverdiene**, fordi de regnes med ett samlet magasin.
 
 ## 3. Fylling og risiko: vannet er mest verdt når det er lite av det
@@ -66,11 +66,12 @@ på områdene etter om de er fullere eller tommere enn systemet.
   høyt grensen ligger, betyr mer enn hvor stor straffen er. I scenarioene demper den de tørre årene: i lav går 1996 og
   2010 fra 86–89 til 59–62 EUR/MWh, mens medianen øker med 2–4 fordi produsentene sparer litt mer vann i vanlige år
   ([systemsdp.md](systemsdp.md)).
-- **Tomme magasiner er dyre når importen er begrenset.** Med NTC går fyllingen ned mot 10 % i de tørreste værårene
-  (1996, 2010), og prisen blir 2–3 ganger kontinentprisen. Tørre år på rad forsterker det: normal 132–143 EUR/MWh mot
-  medianen 56 ([scenarioer.md](scenarioer.md)).
+- **Tomme magasiner er dyre når importen er begrenset.** Uten nedre grense og med NTC 2023 gikk fyllingen ned mot
+  10 % i de tørreste værårene (1996, 2010), og prisen ble 2–3 ganger kontinentprisen; tørre år på rad ga 121–143
+  EUR/MWh i normal. Med den myke grensen (standard) er de tørreste årene 85–94 og tørre år på rad høyst 92, mot
+  medianen 59 ([scenarioer.md](scenarioer.md)). Hvor dyre de tørre årene blir, er det mest usikre resultatet.
 - **Ventet vind gjør systemet mer sårbart:** produsentene bruker vannet tidligere, og det tørre 1996 blir dyrere med
-  20 TWh ventet vind enn uten (123 mot 100 EUR/MWh), selv om medianen faller.
+  20 TWh ventet vind enn uten (102 mot 94 EUR/MWh; uten nedre grense 123 mot 100), selv om medianen faller.
 
 ## 4. Informasjonen om framtidig tilsig er svak
 
