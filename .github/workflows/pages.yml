@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       # Samme versjoner som er testet lokalt (energia-miljøet)
-      - run: pip install shiny==1.9.0 shinylive==0.8.13 pandas matplotlib
+      - run: pip install shiny==1.9.0 shinylive==0.8.13 pandas
       - run: python apper/bygg.py
       - uses: actions/upload-pages-artifact@v3
         with:

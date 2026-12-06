@@ -9,21 +9,36 @@ og i nettleseren (uten server) etter   python apper/bygg.py
 """
 
 import json
+import math
+from html import escape
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd  # noqa: E402
-from shiny import App, reactive, render, ui  # noqa: E402
+import pandas as pd
+from shiny import App, reactive, render, ui
 
 # Lokalt ligger dataene i data/resultater/simulator/; i den ferdigbygde appen i data/ ved siden av app.py.
 _her = Path(__file__).resolve().parent
 DATA = _her / "data" if (_her / "data").exists() else _her.parent.parent / "data" / "resultater" / "simulator"
 
+NOKKEL = ["scenario", "produksjon", "produksjon TWh", "industri", "industri TWh", "nytt nett"]
+PRISER = ["pris NO1", "pris NO2", "pris NO3", "pris NO4", "pris NO5", "pris Norge", "pris kontinent"]
+
+
+def slank(aar, uker):
+    """Gir hver kombinasjon av valg et nummer (komb) og beholder bare kolonnene appen bruker i ukeseriene.
+    Den bygde appen (apper/bygg.py) får dataene slik, så de blir mindre å laste ned og raskere å lese i nettleseren."""
+    k = aar[NOKKEL].drop_duplicates().reset_index(drop=True).rename_axis("komb").reset_index()
+    return aar.merge(k, on=NOKKEL), uker.merge(k, on=NOKKEL)[["komb", "værår", "uke", *PRISER]]
+
+
 AAR = pd.read_csv(DATA / "aar.csv")
 UKER = pd.read_csv(DATA / "uker.csv.gz")
+if "komb" not in UKER:  # hele resultatfilene (lokalt)
+    AAR, UKER = slank(AAR, UKER)
+# Oppslag: valgene → kombinasjonens nummer → tabellene for den (i stedet for å filtrere hele tabellen ved hvert klikk)
+KOMB = {(s, p, int(pt), i, int(it), n): k for k, s, p, pt, i, it, n in AAR[["komb", *NOKKEL]].drop_duplicates().itertuples(index=False)}
+TABELL = {"aar": {k: d for k, d in AAR.groupby("komb")}, "uker": {k: d for k, d in UKER.groupby("komb")}}
+TOM = {"aar": AAR.iloc[:0], "uker": UKER.iloc[:0]}
 VALG = json.loads((DATA / "valg.json").read_text(encoding="utf-8"))
 # Tilsig per værår (TWh); værårene vises fra tørrest til våtest
 TILSIG = pd.Series({int(a): v for a, v in VALG.get("tilsig Norge TWh", {}).items()}, dtype=float)
@@ -61,9 +76,111 @@ def ukekolonne(omr):
     return f"pris {omr}"
 
 
-def velg(df, scen, prod, prod_twh, ind, ind_twh, nett="nei"):
-    return df[(df["scenario"] == scen) & (df["produksjon"] == prod) & (df["produksjon TWh"] == prod_twh)
-              & (df["industri"] == ind) & (df["industri TWh"] == ind_twh) & (df["nytt nett"] == nett)]
+def velg(hva, scen, prod, prod_twh, ind, ind_twh, nett="nei"):
+    """Tabellen («aar» eller «uker») for én kombinasjon av valg; tom hvis den ikke er beregnet."""
+    k = KOMB.get((scen, prod, prod_twh, ind, ind_twh, nett))
+    return TOM[hva] if k is None else TABELL[hva][k]
+
+
+# ---- Figurer som SVG ----
+# Figurene tegnes som SVG-tekst i stedet for med matplotlib: det er mye raskere i nettleseren (Python kjører der som
+# WebAssembly, og matplotlib er tungt å kjøre ved hvert klikk), og appen blir mindre å laste ned.
+B, ML, MR, MT, MB = 900, 58, 12, 30, 30  # bredde og marger (piksler i viewBox)
+TEKST = "#52514e"
+
+
+def _akse(maks):
+    """Pen øvre grense og steg for y-aksen (ca. 5 streker)."""
+    maks = max(maks, 1e-9)
+    raa = maks / 5
+    mag = 10 ** math.floor(math.log10(raa))
+    steg = next(m * mag for m in (1, 2, 2.5, 5, 10) if raa <= m * mag)
+    return math.ceil(maks / steg) * steg, steg
+
+
+def _svg(h, innhold, tittel):
+    return ui.HTML(f'<svg viewBox="0 0 {B} {h}" width="100%" role="img" aria-label="{escape(tittel)}" '
+                   f'style="font-family:inherit;font-size:12px;display:block">{"".join(innhold)}</svg>')
+
+
+def _ramme(h, ymaks, steg, ytekst, mb=MB):
+    """Rutenett, y-akse med tall og aksetekst (mb: marg nederst). Returnerer (deler, y(v))."""
+    y = lambda v: MT + (1 - v / ymaks) * (h - MT - mb)  # noqa: E731
+    deler = []
+    for i in range(int(round(ymaks / steg)) + 1):
+        v = i * steg
+        deler.append(f'<line x1="{ML}" x2="{B - MR}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="#e6e5e2"/>'
+                     f'<text x="{ML - 6}" y="{y(v) + 4:.1f}" text-anchor="end" fill="{TEKST}">{v:g}</text>')
+    deler.append(f'<text transform="translate(14 {(MT + h - mb) / 2:.0f}) rotate(-90)" text-anchor="middle" '
+                 f'fill="{TEKST}">{escape(ytekst)}</text>')
+    return deler, y
+
+
+def _forklaring(elementer, x0=ML + 8, ypos=14):
+    """Tegnforklaring på én linje øverst: (navn, farge, type) med type «linje», «stiplet» eller «boks»."""
+    deler, x = [], x0
+    for navn, farge, typ in elementer:
+        if typ == "boks":
+            deler.append(f'<rect x="{x}" y="{ypos - 8}" width="14" height="9" fill="{farge}"/>')
+        else:
+            strek = ' stroke-dasharray="5 4"' if typ == "stiplet" else ""
+            deler.append(f'<line x1="{x}" x2="{x + 18}" y1="{ypos - 4}" y2="{ypos - 4}" stroke="{farge}" '
+                         f'stroke-width="2.5"{strek}/>')
+        deler.append(f'<text x="{x + 24}" y="{ypos}" fill="{TEKST}">{escape(navn)}</text>')
+        x += 24 + 7 * len(navn) + 22
+    return deler
+
+
+def svg_ukepris(serier, baand, h=330, undertittel=""):
+    """Ukespris gjennom året. serier: [(navn, verdier (52), farge, bredde, stiplet)]; baand: [(nedre, øvre, farge)]."""
+    alle = [v for _, s, *_ in serier for v in s] + [v for lo, hi, _ in baand for v in hi]
+    ymaks, steg = _akse(max(v for v in alle if v == v))
+    deler, y = _ramme(h, ymaks, steg, "øre/kWh (ukesnitt)")
+    x = lambda i: ML + i / 51 * (B - ML - MR)  # noqa: E731
+    for uke, mnd in zip([0, 9, 17, 26, 35, 43], ["jan", "mar", "mai", "jul", "sep", "nov"]):
+        deler.append(f'<text x="{x(uke):.1f}" y="{h - MB + 18}" text-anchor="middle" fill="{TEKST}">{mnd}</text>')
+    for lo, hi, farge in baand:
+        pkt = [f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(hi)] + \
+              [f"{x(i):.1f},{y(v):.1f}" for i, v in reversed(list(enumerate(lo)))]
+        deler.append(f'<polygon points="{" ".join(pkt)}" fill="{farge}" fill-opacity="0.15" stroke="none"/>')
+    for navn, s, farge, bredde, stiplet in serier:
+        pkt = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(s) if v == v)
+        strek = ' stroke-dasharray="5 4"' if stiplet else ""
+        deler.append(f'<polyline points="{pkt}" fill="none" stroke="{farge}" stroke-width="{bredde}"{strek} '
+                     f'stroke-linejoin="round"><title>{escape(navn)}</title></polyline>')
+    deler.append(f'<line x1="{ML}" x2="{B - MR}" y1="{y(0):.1f}" y2="{y(0):.1f}" stroke="{TEKST}"/>')
+    deler += _forklaring([(n, f, "stiplet" if st else "linje") for n, _, f, _, st in serier])
+    if undertittel:
+        deler.append(f'<text x="{B - MR}" y="14" text-anchor="end" fill="{TEKST}" font-size="11">'
+                     f'{escape(undertittel)}</text>')
+    return _svg(h, deler, "Strømprisen gjennom året")
+
+
+def svg_vaeraar(aar, serier, h=280, xtekst=""):
+    """Søyler per værår. aar: liste med år; serier: [(navn, verdier, farge)] (én eller to)."""
+    mb = MB + 14 if xtekst else MB
+    ymaks, steg = _akse(max(v for _, s, _ in serier for v in s if v == v))
+    deler, y = _ramme(h, ymaks, steg, "øre/kWh (årssnitt)", mb)
+    n, m = len(aar), len(serier)
+    gb = (B - ML - MR) / n
+    sb = gb * (0.4 if m == 2 else 0.7)
+    for j, (navn, s, farge) in enumerate(serier):
+        for i, (a, v) in enumerate(zip(aar, s)):
+            if v != v:
+                continue
+            x0 = ML + i * gb + (gb - m * sb) / 2 + j * sb
+            deler.append(f'<rect x="{x0:.1f}" y="{y(v):.1f}" width="{sb:.1f}" height="{y(0) - y(v):.1f}" '
+                         f'fill="{farge}"><title>{a}: {v:.0f} øre/kWh ({escape(navn.lower())})</title></rect>')
+    for i, a in enumerate(aar):
+        deler.append(f'<text x="{ML + (i + 0.5) * gb:.1f}" y="{h - mb + 14}" text-anchor="middle" fill="{TEKST}" '
+                     f'font-size="10">{str(a)[2:]}</text>')
+    deler.append(f'<line x1="{ML}" x2="{B - MR}" y1="{y(0):.1f}" y2="{y(0):.1f}" stroke="{TEKST}"/>')
+    if xtekst:
+        deler.append(f'<text x="{(ML + B - MR) / 2:.0f}" y="{h - 4}" text-anchor="middle" fill="{TEKST}" '
+                     f'font-size="11">{escape(xtekst)}</text>')
+    if m == 2:
+        deler += _forklaring([(nv, f, "boks") for nv, _, f in serier])
+    return _svg(h, deler, "Strømprisen i hvert værår")
 
 
 def typisk_aar(tab, omr):
@@ -94,8 +211,8 @@ app_ui = ui.page_sidebar(
         width=330,
     ),
     ui.output_ui("tall"),
-    ui.card(ui.card_header("Strømprisen gjennom året"), ui.output_plot("figur_aar", height="340px")),
-    ui.card(ui.card_header("Strømprisen i hvert værår"), ui.output_plot("figur_vaeraar", height="260px")),
+    ui.card(ui.card_header("Strømprisen gjennom året"), ui.output_ui("figur_aar")),
+    ui.card(ui.card_header("Strømprisen i hvert værår"), ui.output_ui("figur_vaeraar")),
     ui.card(ui.card_header("Hvorfor blir det slik?"), ui.output_ui("forklaring")),
     ui.tags.p(
         "Modellresultater, ikke prognoser. Prisene er engrospriser (uten nettleie, avgifter og påslag), regnet om med "
@@ -115,11 +232,11 @@ def server(input, output, session):
 
     @reactive.calc
     def aar_med():
-        return velg(AAR, *valg())
+        return velg("aar", *valg())
 
     @reactive.calc
     def aar_uten():
-        return velg(AAR, input.scenario(), "ingen", 0, "ingen", 0)
+        return velg("aar", input.scenario(), "ingen", 0, "ingen", 0)
 
     @reactive.calc
     def utbygd():
@@ -164,66 +281,44 @@ def server(input, output, session):
         kort.append(ui.value_box("Norge eksporterer", f"{e:.0f} TWh", "netto i året"))
         return ui.layout_columns(*kort)
 
-    @render.plot
+    @render.ui
     def figur_aar():
-        omr = input.omraade()
-        k = ukekolonne(omr)
-        fig, ax = plt.subplots(figsize=(10, 3.4))
-        u_med = velg(UKER, *valg())
-        u_uten = velg(UKER, input.scenario(), "ingen", 0, "ingen", 0)
+        k = ukekolonne(input.omraade())
+        u_med = velg("uker", *valg())
+        u_uten = velg("uker", input.scenario(), "ingen", 0, "ingen", 0)
         if u_med.empty:
-            return fig
+            return ui.p("")
         aar = vaeraar()
-        uke = range(52)
-        for df, farge, navn, bredde in [(u_uten, GRAA, "Uten utbyggingen", 1.6), (u_med, BLAA, "Med utbyggingen", 2.4)]:
+        serier, baand = [], []
+        for df, farge, navn, bredde in [(u_uten, GRAA, "Uten utbyggingen", 1.8), (u_med, BLAA, "Med utbyggingen", 2.6)]:
             if not utbygd() and farge == BLAA:
                 continue
             if aar is None:
                 q = df.groupby("uke")[k].quantile([0.1, 0.5, 0.9]).unstack() * ORE
-                ax.fill_between(uke, q[0.1], q[0.9], color=farge, alpha=0.15, lw=0)
-                ax.plot(uke, q[0.5], color=farge, lw=bredde, label=navn)
+                baand.append((q[0.1].tolist(), q[0.9].tolist(), farge))
+                serier.append((navn, q[0.5].tolist(), farge, bredde, False))
             else:
-                s = df[df["værår"] == aar].set_index("uke")[k] * ORE
-                ax.plot(s.index, s.values, color=farge, lw=bredde, label=navn)
+                serier.append((navn, (df[df["værår"] == aar].set_index("uke")[k] * ORE).tolist(), farge, bredde, False))
         kont = u_uten.groupby("uke")["pris kontinent"].median() if aar is None else \
             u_uten[u_uten["værår"] == aar].set_index("uke")["pris kontinent"]
-        ax.plot(kont.index, kont.values * ORE, color=GRAA, ls="--", lw=1, label="Europa (Tyskland, Danmark …)")
-        ax.set_xticks([0, 9, 17, 26, 35, 43], ["jan", "mar", "mai", "jul", "sep", "nov"])
-        ax.set_ylabel("øre/kWh (ukesnitt)")
-        ax.set_ylim(bottom=0)
-        ax.spines[["top", "right"]].set_visible(False)
-        ax.legend(frameon=False, fontsize=8, ncol=3, loc="upper center")
-        if aar is None:
-            ax.set_title("Median over værårene; skyggen viser 8 av 10 år", fontsize=9, loc="left", color="#52514e")
-        fig.tight_layout()
-        return fig
+        serier.append(("Europa (Tyskland, Danmark …)", (kont * ORE).tolist(), GRAA, 1.2, True))
+        return svg_ukepris(serier, baand, undertittel="Median over værårene; skyggen viser 8 av 10 år"
+                           if aar is None else f"Værår {aar}")
 
-    @render.plot
+    @render.ui
     def figur_vaeraar():
-        omr = input.omraade()
-        k = kolonne(omr)
+        k = kolonne(input.omraade())
         med, uten = aar_med(), aar_uten()
-        fig, ax = plt.subplots(figsize=(10, 2.6))
         if med.empty:
-            return fig
+            return ui.p("")
         p_uten = uten.set_index("værår")[k] * ORE
         p_med = med.set_index("værår")[k] * ORE
         if not TILSIG.empty:
             p_uten = p_uten.reindex(TILSIG.reindex(p_uten.index).sort_values().index)
-        x = range(len(p_uten))
-        if utbygd():
-            ax.bar([i - 0.2 for i in x], p_uten.values, 0.4, color=GRAA, label="Uten utbyggingen")
-            ax.bar([i + 0.2 for i in x], p_med.reindex(p_uten.index).values, 0.4, color=BLAA, label="Med utbyggingen")
-            ax.legend(frameon=False, fontsize=8)
-        else:
-            ax.bar(x, p_uten.values, 0.7, color=BLAA)
-        ax.set_xticks(list(x), [str(a)[2:] for a in p_uten.index], fontsize=7)
-        if not TILSIG.empty:
-            ax.set_xlabel("Værår, fra det tørreste (lite nedbør og snø) til det våteste", fontsize=8, color="#52514e")
-        ax.set_ylabel("øre/kWh (årssnitt)")
-        ax.spines[["top", "right"]].set_visible(False)
-        fig.tight_layout()
-        return fig
+        serier = [("Uten utbyggingen", p_uten.tolist(), GRAA), ("Med utbyggingen", p_med.reindex(p_uten.index).tolist(), BLAA)] \
+            if utbygd() else [("Pris", p_uten.tolist(), BLAA)]
+        return svg_vaeraar(list(p_uten.index), serier,
+                           xtekst="Værår, fra det tørreste (lite nedbør og snø) til det våteste" if not TILSIG.empty else "")
 
     @render.ui
     def forklaring():
@@ -260,7 +355,7 @@ def server(input, output, session):
             tekst.append(f"Prisen er nå ca. {p_nord:.0f} øre/kWh i Midt- og Nord-Norge og {p_sor:.0f} øre/kWh i Sør- "
                          "og Vest-Norge (median over værårene).")
         if prod != "ingen" or ind != "ingen":
-            annen = velg(AAR, s, prod, pt, ind, it, "nei" if nett == "ja" else "ja")
+            annen = velg("aar", s, prod, pt, ind, it, "nei" if nett == "ja" else "ja")
             if not annen.empty:
                 p_annen = annen[kolonne(omr)].median() * ORE
                 hvor = STED[omr]

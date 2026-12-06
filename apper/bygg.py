@@ -10,6 +10,7 @@ som Shinylive pakker. Krever shinylive (f.eks. energia-miljøet i KraftsystemSim
 """
 
 import argparse
+import runpy
 import shutil
 import subprocess
 import sys
@@ -40,12 +41,16 @@ def pakk(tmp):
     mappe = tmp / "simulator"
     mappe.mkdir(parents=True)
     shutil.copy(ROT / "apper" / "simulator" / "app.py", mappe / "app.py")
-    (mappe / "requirements.txt").write_text("pandas\nmatplotlib\n")
+    (mappe / "requirements.txt").write_text("pandas\n")
     shutil.copy(ROT / "LICENSE", mappe / "LICENSE")  # MIT-lisensen følger koden
     (mappe / "data").mkdir()
-    for navn in ["aar.csv", "uker.csv.gz", "valg.json", "KILDER.txt"]:
+    for navn in ["valg.json", "KILDER.txt"]:
         if (RESULTATER / navn).exists():
             shutil.copy(RESULTATER / navn, mappe / "data" / navn)
+    # Slanke data: bare kolonnene appen bruker, med kombinasjonene nummerert (app.slank)
+    app = runpy.run_path(str(ROT / "apper" / "simulator" / "app.py"))
+    app["AAR"].to_csv(mappe / "data" / "aar.csv", index=False, float_format="%.1f")
+    app["UKER"].to_csv(mappe / "data" / "uker.csv.gz", index=False, float_format="%.0f")  # hele EUR/MWh holder i ukesfigurene
     return mappe
 
 
