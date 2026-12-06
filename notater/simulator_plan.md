@@ -154,18 +154,10 @@ Fortsatt åpent:
 - **Industri som er fleksibel** (kan redusere ved høye priser) ville dempet prisene i nord. Nå er forbruket flatt.
 - **Vind på land i nord gir nær null i nord** uten nett (20 TWh: 7 i normal, 2 i lav). Det er rimelig når nettet er
   fullt, men bør forklares (avkorting, lav pris for produsentene).
-- **Sammenligning med NVE og Statnett** (første søk 6. desember; dokumentene er ikke lest i detalj, tallene må
-  kontrolleres). Retningen stemmer: Statnetts kortsiktige markedsanalyser (2023–2028 og 2024–2029) forklarer de lave
-  prisene i nord med flaskehalser i nettet og overskudd i Nord-Norge og Nord-Sverige, og sier at moderat høyere
-  forbruksvekst i nord og midt vil løfte prisene der vesentlig. Analysen av transportkanaler beskriver et svakt nett
-  i Nord-Norge med stort overføringsbehov ut av området. Fagrapporten om Sørlige Nordsjø II skal ifølge sammendraget
-  finne liten prisvirkning av havvind og høyere forbruk sammen når Norge er i energibalanse. Ingen direkte
-  sammenlignbare tall (pris per TWh) er funnet ennå. Kilder:
-  [KMA 2023–2028](https://www.statnett.no/globalassets/for-aktorer-i-kraftsystemet/planer-og-analyser/kma/kortsiktig-markedsanalyse-kma-2023-2028.pdf),
-  [KMA 2024–2029](https://statnett.no/globalassets/for-aktorer-i-kraftsystemet/planer-og-analyser/kma/kortsiktig-markedsanalyse-2024-2029.pdf),
-  [Transportkanaler 2023–2050](https://www.statnett.no/globalassets/for-aktorer-i-kraftsystemet/planer-og-analyser/atk/analyse-av-transportkanaler-2023-2050.pdf),
-  [Havvind i Sørlige Nordsjø II](https://www.statnett.no/globalassets/havvind/fagrapport-om-havvind-i-sorlige-nordsjo-ii.pdf),
-  [NVE: Utviklingen i kraftmarkedet mot 2050](https://publikasjoner.nve.no/diverse/2024/utviklingen-i-kraftmarkedet-mot-2050.pdf).
+- **Sammenligning med NVE og Statnett** (6. desember, se [sammenligning_nve_statnett.md](sammenligning_nve_statnett.md)):
+  modellen får de samlede virkningene riktig (havvind og like mye industri utligner hverandre, en ny kabel løfter
+  prisen omtrent som hos Statnett), men reagerer ca. 1,5–2 ganger for sterkt når kraftbalansen endres i én retning
+  (industri alene ca. +1,6 øre/kWh per TWh mot ca. +1,0 hos NVE). Trolig fordi forbruket er fast i modellen.
 
 ### Opprinnelig skisse av appen
 
@@ -179,6 +171,15 @@ Fortsatt åpent:
   våte år synes.
 
 ## Neste steg og åpne spørsmål
+
+Først:
+
+- **Fleksibelt forbruk** (industri, elkjeler) som svarer på prisen, kalibrert mot NVE (ca. 1 øre/kWh per TWh), før
+  appen vises fram. Se [sammenligning_nve_statnett.md](sammenligning_nve_statnett.md).
+- **Kjernekraft som valg** (ønsket 6. desember): nesten flat produksjon (f.eks. 1 GW ≈ 8 TWh/år med
+  ca. 90 % brukstid og revisjon om sommeren), på steder som er diskutert. Krever nye kjøringer av rutenettet.
+
+Deretter:
 
 1. **Elektrifisering og boligstandarder** krever forbruksprofiler, ikke bare flatt forbruk: elbillading (kveld og
    natt), oppvarming (følger temperaturen, størst på kalde vinterdager) og bedre boliger (mindre oppvarming).

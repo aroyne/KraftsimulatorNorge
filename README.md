@@ -25,6 +25,7 @@ Bygger på erfaringene fra [KraftsystemSimulator](../KraftsystemSimulator) (Ener
 - **[Slik virker modellen (flytskjema)](notater/modell_flytskjema.md)**: datagrunnlag, vannverdier og markedsoppgjøret time for time
 - **[Vannverdier: hva vi har lært](notater/vannverdier_oppsummering.md)**: hva SDP er, og hvilke mekanismer som bestemmer vannverdiene og prisen i Norge
 - [Simulatoren: plan for formidlingsverktøyet](notater/simulator_plan.md): forhåndsberegnet rutenett og nettapp (utkast)
+- [Sammenligning med NVE og Statnett](notater/sammenligning_nve_statnett.md): utslagene per TWh mot NVE, Statnett og Offshore Norge
 - [FRAM-datasettet (NVE)](notater/fram_datasett.md): åpent datasett for Nord-Europa, CC BY 4.0
 - [ODIN (KTH)](notater/odin.md): åpen nordisk dispatchmodell i Python
 - [Vannkraft per prisområde](notater/vannkraft_per_omraade.md): FRAM samlet og sammenlignet med NVE
