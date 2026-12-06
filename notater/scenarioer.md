@@ -431,8 +431,8 @@ NTC-snitt, myk nedre grense og egen prisprofil per scenario. Med NTC 2023 uten g
   holder prisen nede, ikke β: kablene er fulle i timene med overskudd, og større β gjør bare eksporten mindre verdt.
   Forskjellen mellom nord og sør blir litt mindre med større β (normal: 18 / 15 / 12).
 - Grunnlaget er ENTSO-E (forbruk, produksjon, utveksling, priser), NVE (FRAM) og SSB. Scenarioresultatene ligger i
-  `data/resultater/` og kan deles med kildehenvisning. Valideringen sammenligner med nordiske priser som opprinnelig
-  kommer fra Nord Pool, og ligger fortsatt i `data/privat/`.
+  `data/resultater/` og kan deles med kildehenvisning. Valideringen (timeserier og figurer) ligger i
+  `data/privat/`; års- og månedssnitt av faktiske priser som siteres i notatene, er ENTSO-Es day-ahead-priser.
 
 ## Neste steg (forslag)
 

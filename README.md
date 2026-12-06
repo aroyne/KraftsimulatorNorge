@@ -70,6 +70,19 @@ shiny run apper/simulator/app.py        # lokalt
 python apper/bygg.py --vis              # bygget til nettleseren (Shinylive) → bygg/, klar for GitHub Pages
 ```
 
+## Kilder og lisenser
+
+Koden er under MIT-lisens (se [LICENSE](LICENSE)). Dataene har egne vilkår og må oppgis med kilde ved gjenbruk:
+
+- **NVE:** [FRAM-datasettet](https://zenodo.org/records/17570105) (CC BY 4.0): tilsig, vannkraft, vind, forbruk og
+  værår. Også magasinstatistikk og vannkraftverk fra NVEs åpne API-er (`data/referanse/`, `data/vannkraft/`).
+- **ENTSO-E:** [Transparency Platform](https://transparency.entsoe.eu): priser, forbruk, produksjon, utveksling og
+  handelskapasitet (NTC). Faktiske priser som siteres i notatene (års- og månedssnitt), er ENTSO-Es day-ahead-priser.
+- **SSB:** vannkraftproduksjon og pumpekraft (tabell 08307).
+
+Modellresultatene i `data/resultater/` bygger bare på disse kildene. Data fra Energy-Charts og Nord Pool brukes bare
+internt i valideringen og ligger utenfor git (`data/privat/`).
+
 ## ENTSO-E
 
 Data fra [ENTSO-E Transparency Platform](https://transparency.entsoe.eu) kan gjenbrukes med kildeangivelse.

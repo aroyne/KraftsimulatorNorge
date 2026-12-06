@@ -29,7 +29,7 @@ Norge; den er ikke kalibrert for Sverige.
 
 **Inndata for 2023** (`inndata.sverige`):
 
-- **Forbruk:** FRAMs profil per område, skalert til faktisk svensk forbruk (130,6 TWh, Energy-Charts).
+- **Forbruk:** FRAMs profil per område, skalert til faktisk svensk forbruk (130,6 TWh, ENTSO-E).
 - **Vind:** faktisk svensk vindproduksjon (34,2 TWh), fordelt etter FRAMs kapasitet per område.
 - **Kjernekraft:** faktisk produksjon (46,6 TWh), i SE3. Sol og annet (mest kraftvarme) etter forbruk.
 - **Tilsig:** normalt forløp gjennom året (snitt 1991–2020), skalert til årets svenske vannkraft
