@@ -2,10 +2,11 @@
 
 2026-12-03. Kode: `kraftnorge/inndata.py`, `kraftnorge/sonemodell.py`. Validering: `verktoy/valider_2023.py`.
 
-> **Lisens:** Kontrollen bygger på timepriser og utveksling fra Energy-Charts. Prisene for de fleste
-> nordiske områdene er merket «for private and internal use only» (Nord Pool). Rådata, modellresultater
-> og figurer ligger derfor i `data/privat/` (utenfor git). Dette notatet har bare årssnitt og
-> nøkkeltall. Før noe publiseres, trengs priser med åpen lisens (f.eks. ENTSO-E Transparency).
+> **Kilder:** Kontrollen ble først gjort med timepriser og utveksling fra Energy-Charts, der prisene for de fleste
+> nordiske områdene er merket «for private and internal use only» (Nord Pool). Rådata, modellresultater og figurer
+> fra kontrollen ligger derfor i `data/privat/` (utenfor git). Års- og månedssnittene som siteres i dette og de andre
+> notatene, er de samme som ENTSO-Es day-ahead-priser (kontrollert 6. desember 2026), og kilden for dem er
+> [ENTSO-E Transparency Platform](https://transparency.entsoe.eu).
 
 ## Hva modellen gjør
 

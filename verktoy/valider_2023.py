@@ -1,5 +1,5 @@
 """
-Kjører sonemodellen for 2023 og sammenligner med det som faktisk skjedde.
+Kjører sonemodellen for et historisk år (standard 2023) og sammenligner med det som faktisk skjedde.
 
 Resultater og figurer legges i data/privat/ fordi de bygger på priser som bare er lisensiert for
 intern bruk (Energy-Charts / Nord Pool). Skal ikke publiseres.
@@ -7,6 +7,15 @@ intern bruk (Energy-Charts / Nord Pool). Skal ikke publiseres.
 Kjør:  python verktoy/valider_2023.py              # vannverdier fra regelen med normalfylling
        python verktoy/valider_2023.py --sdp        # vannverdikurver fra SDP (→ validering_2023_sdp/)
        python verktoy/valider_2023.py --sverige    # SE1–SE4 som egne områder (→ validering_2023_sverige/)
+       python verktoy/valider_2023.py --ntc        # handelskapasitet time for time fra ENTSO-E i stedet for FRAM
+       python verktoy/valider_2023.py --system     # vannverdier for hele systemet, ett magasin (systemsdp.beregn)
+       python verktoy/valider_2023.py --system2    # vannverdier for hele systemet, nord og sør (systemsdp.beregn2)
+       python verktoy/valider_2023.py --egen       # regelen med områdets egen pris som forventning (før: standard)
+       python verktoy/valider_2023.py --ettbud     # én vannverdi per område (uten budkurve, før: standard)
+       python verktoy/valider_2023.py --betinget   # regelen trekker mot forventet fylling gitt startfyllingen
+       python verktoy/valider_2023.py --usentrert  # budkurven uten sentrering med systemSDP (før 4. des. 2026)
+       python verktoy/valider_2023.py 2022 ...     # et annet år (→ validering_2022.../)
+Valgene kan kombineres; mappenavnet får et ledd per valg.
 """
 
 import sys
@@ -20,10 +29,25 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from kraftnorge import DATA, OMRAADER, inndata  # noqa: E402
 from kraftnorge import sonemodell as sm  # noqa: E402
+from kraftnorge import systemsdp  # noqa: E402
 
+AAR = int(next((a for a in sys.argv[1:] if a.isdigit()), 2023))
 SDP = "--sdp" in sys.argv
 SVERIGE = "--sverige" in sys.argv
-UT = DATA / "privat" / ("validering_2023" + ("_sverige" if SVERIGE else "") + ("_sdp" if SDP else ""))
+NTC = "--ntc" in sys.argv
+SYSTEM = "--system" in sys.argv
+SYSTEM2 = "--system2" in sys.argv
+MYK = next((float(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--myk=")), None)  # myk nedre grense i systemSDP
+MYK_SKALA = next((float(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--myk-skala=")), None)
+EGEN = "--egen" in sys.argv
+ETTBUD = "--ettbud" in sys.argv
+BETINGET = "--betinget" in sys.argv
+USENTRERT = "--usentrert" in sys.argv
+BUD = {"budtrinn": 1} if ETTBUD else {}
+if USENTRERT:
+    BUD["budsentrering"] = 1.0
+UT = DATA / "privat" / (f"validering_{AAR}" + ("_sverige" if SVERIGE else "") + ("_sdp" if SDP else "")
+                        + ("_system" if SYSTEM else "") + ("_system2" if SYSTEM2 else "") + ("_ntc" if NTC else "") + ("_egen" if EGEN else "") + ("_ettbud" if ETTBUD else "") + ("_betinget" if BETINGET else "") + ("_usentrert" if USENTRERT else "") + (f"_myk{MYK:g}" if MYK is not None else "") + (f"_skala{MYK_SKALA:g}" if MYK_SKALA is not None else ""))
 LAND = {"SE1": "Sverige", "SE2": "Sverige", "SE3": "Sverige", "SE4": "Sverige", "FI": "Finland", "DK1": "Danmark",
         "DK2": "Danmark", "DE-LU": "Tyskland", "NL": "Nederland", "GB": "Storbritannia", "PL": "Polen",
         "LT": "Litauen", "NO1": "Norge", "NO2": "Norge", "NO3": "Norge", "NO4": "Norge", "NO5": "Norge"}
@@ -55,16 +79,23 @@ BLAA, ORANSJE, GRAA = "#2a6f97", "#e07a5f", "0.7"
 
 def main():
     UT.mkdir(parents=True, exist_ok=True)
-    d = inndata.lag(2023, med_sverige=SVERIGE)
+    d = inndata.lag(AAR, med_sverige=SVERIGE, kapasitet="ntc" if NTC else "fram",
+                    maalfylling="betinget" if BETINGET else "median")
     O = d.omraader
     t0 = time.time()
-    r = sm.simuler_iterativt(d, logg=True)
+    if SYSTEM or SYSTEM2:
+        if MYK_SKALA is not None:
+            systemsdp.MYK_SKALA = MYK_SKALA
+        tab = systemsdp.beregn2(d, logg=True) if SYSTEM2 else systemsdp.beregn(d, myk=MYK, logg=True)
+        r = sm.simuler(d, systemverdi=tab, **BUD)
+    else:
+        r = sm.simuler_iterativt(d, forventning_fra="egen" if EGEN else "region", logg=True, **BUD)
     if SDP:
         r, _ = sm.simuler_sdp(d, start=r, neste_aar="nabo", logg=True)
     print(f"Kjøretid: {time.time() - t0:.0f} s (inkl. iterasjoner)")
 
     fp = d.info["faktiske_priser"]
-    nve = d.info["nve_fylling"].loc["2023-01-08":]
+    nve = d.info["nve_fylling"].loc[f"{AAR}-01-08":]
     nve.index = nve.index.tz_localize("Etc/GMT-1") + pd.Timedelta(hours=23)
 
     # --- Nøkkeltall --------------------------------------------------------
@@ -126,16 +157,20 @@ def main():
                      f"Korrelasjon (uke) {tab.at[o, 'Korrelasjon uke']:.2f}", fontsize=9, loc="left")
         ax.spines[["top", "right"]].set_visible(False)
     akser[0].legend(frameon=False, ncol=2)
-    fig.suptitle("Ukessnitt av timepris 2023 (internt: bygger på Nord Pool-priser)", fontsize=10)
+    fig.suptitle(f"Ukessnitt av timepris {AAR} (internt: bygger på Nord Pool-priser)", fontsize=10)
     fig.tight_layout()
     fig.savefig(UT / "priser_uke.png", dpi=120)
 
     # --- Figur 2: magasinfylling ---------------------------------------------
     fig, akser = plt.subplots(1, len(O), figsize=(3 * len(O), 3.4), sharey=True)
     for ax, o in zip(akser, O):
-        ax.plot(d.normal[o] * 100, color=GRAA, lw=0.8, label="Normal" if o in OMRAADER else "Normal (norsk proxy)")
+        ax.plot(d.normal[o] * 100, color=GRAA, lw=0.8, label="Normal")
         if o in nve:
-            ax.plot(nve[o] * 100, color=BLAA, label="NVE (målt)")
+            ax.plot(nve[o] * 100, color=BLAA, label="Målt (NVE / ENTSO-E)")
+        elif "fylling_maalt_sverige" in d.info and o in d.info["fylling_maalt_sverige"]:
+            se = d.info["fylling_maalt_sverige"][o].dropna()
+            se.index = se.index.tz_localize("Etc/GMT-1")
+            ax.plot(se * 100, color=BLAA)
         ax.plot(r.fylling[o] * 100, color=ORANSJE, label="Modell")
         ax.set_title(o)
         ax.set_ylim(0, 100)
@@ -160,7 +195,7 @@ def main():
     ax[1].set_xticks(x, u.index, rotation=30)
     ax[1].axhline(0, color="k", lw=0.6)
     ax[1].set_ylabel("Nettoeksport fra Norge (TWh)")
-    ax[1].set_title("Utveksling per land 2023")
+    ax[1].set_title(f"Utveksling per land {AAR}")
     ax[1].legend(frameon=False)
     for a in ax:
         a.spines[["top", "right"]].set_visible(False)

@@ -13,19 +13,27 @@ Bygger på erfaringene fra [KraftsystemSimulator](../KraftsystemSimulator) (Ener
 | `notater/` | Vurderinger av eksisterende modeller og datasett |
 | `kraftnorge/` | Selve modellen (Python-pakke): inndata og sonemodell |
 | `verktoy/` | Skript for å hente og bearbeide data, kalibrere og validere |
-| `data/privat/` | Data med begrenset lisens (bare intern bruk, holdes utenfor git) |
+| `data/entsoe/` | Data fra ENTSO-E (hentes med `verktoy/hent_entsoe.py`, holdes utenfor git) |
+| `data/resultater/` | Modellresultater som bygger på ENTSO-E, NVE og SSB (kan deles med kildehenvisning) |
+| `data/privat/` | Data med begrenset lisens og valideringen mot dem (bare intern bruk, holdes utenfor git) |
 | `data/referanse/` | Referansetall fra NVE (kraftverk, magasinstatistikk) |
 | `data/vannkraft/` | Vannkraft samlet per prisområde (laget av `verktoy/samle_vannkraft.py`) |
 | `eksterne_data/` | Nedlastede datasett og kode fra andre (holdes utenfor git) |
 
 ## Notater
 
+- **[Slik virker modellen (flytskjema)](notater/modell_flytskjema.md)**: datagrunnlag, vannverdier og markedsoppgjøret time for time
+- **[Vannverdier: hva vi har lært](notater/vannverdier_oppsummering.md)**: hva SDP er, og hvilke mekanismer som bestemmer vannverdiene og prisen i Norge
+- [Simulatoren: plan for formidlingsverktøyet](notater/simulator_plan.md): forhåndsberegnet rutenett og nettapp (utkast)
 - [FRAM-datasettet (NVE)](notater/fram_datasett.md): åpent datasett for Nord-Europa, CC BY 4.0
 - [ODIN (KTH)](notater/odin.md): åpen nordisk dispatchmodell i Python
 - [Vannkraft per prisområde](notater/vannkraft_per_omraade.md): FRAM samlet og sammenlignet med NVE
 - [Første sonemodell: Norge 2023](notater/sonemodell_2023.md): NO1–NO5 med utveksling, kontrollert mot 2023
 - [Vannverdier med SDP](notater/vannverdier.md): vannverdikurver per område, sammenlignet med regelen med normalfylling
 - [Sverige som egne områder](notater/sverige.md): SE1–SE4 i modellen; volumene treffer, prisnivået i nord gjør det ikke
+- [Vannverdier med prisdannelse for hele systemet](notater/systemsdp.md): prisnivået kommer fra modellen selv; for flat sesong, for liten forskjell mellom nord og sør
+- [Standardscenarioer: krise, normal, lav](notater/scenarioer.md): prisnivå på kontinentet og forventninger; forventningen alene flytter prisen i Norge ±20–25 %
+- [Overføringskapasitet: FRAM mot NTC](notater/kapasitet_ntc.md): markedet fikk bruke mye mindre enn FRAM-kapasiteten i 2023, særlig rundt NO3; NTC time for time gir riktig systempris og større forskjell mellom nord og sør
 
 ## Kom i gang
 
@@ -39,12 +47,44 @@ python verktoy/figur_tilsig.py         # figur i notater/figurer/
 python verktoy/sjekk_tilsig.py         # kontroll mot energibalanse (SSB + NVE)
 python verktoy/kalibrer_magasin.py     # skalering til NVE og kalibrering mot magasinfylling
 python verktoy/hent_entsoe.py --test   # sjekk ENTSO-E-nøkkelen (entsoe_token.txt, se under)
-python verktoy/hent_entsoe.py 2023     # priser, forbruk, produksjon, flyt, magasin per område → data/entsoe/
-python verktoy/hent_energy_charts.py 2023   # (midlertidig) priser, produksjon og utveksling for Norge og Sverige, bare intern bruk → data/privat/
+python verktoy/hent_entsoe.py 2023     # priser, forbruk, produksjon, flyt, magasin for NO1–NO5 og SE1–SE4 → data/entsoe/
+python verktoy/hent_entsoe.py 2023 --land sverige   # bare de svenske områdene (flettes inn)
+python verktoy/hent_entsoe.py 2022 2024 --bare priser   # profilår for krise og lav
+python verktoy/hent_entsoe.py 2022 2023 2024 --land nabo --bare forbruk produksjon   # været i nabolandene (kontinentpriser per værår)
+python verktoy/hent_energy_charts.py 2023   # (valgfritt) faktiske nordiske priser til valideringen, bare intern bruk → data/privat/
 python verktoy/valider_2023.py         # kjør sonemodellen for 2023 og sammenlign → data/privat/
 python verktoy/valider_2023.py --sdp   # samme, med vannverdikurver fra SDP (eksperimentelt)
 python verktoy/valider_2023.py --sverige   # med SE1–SE4 som egne områder (kan kombineres med --sdp)
+python verktoy/valider_2023.py --sverige --system --ntc   # vannverdier for hele systemet og NTC time for time (--system2: nord og sør)
+python verktoy/sjekk_kapasitet.py 2023   # FRAM-kapasitet mot ENTSO-Es flyt og NTC
+python verktoy/scenarioer.py            # standardscenarioene krise, normal, lav (--forventning: 3 × 3) → data/resultater/
+python verktoy/scenarioer.py --vaeraar  # over værårene 1991–2019 (--rekke: etter hverandre)
+python verktoy/utbygging.py             # utbygging i Norge, på plass eller ventet (--vaeraar)
+python verktoy/forhandsberegn.py        # rutenett av valg over værårene til simulatoren → data/resultater/simulator/
 ```
+
+Simulatoren (nettappen) trenger shiny og shinylive, f.eks. energia-miljøet fra KraftsystemSimulator:
+
+```bash
+shiny run apper/simulator/app.py        # lokalt
+python apper/bygg.py --vis              # bygget til nettleseren (Shinylive) → bygg/, klar for GitHub Pages
+```
+
+Appen bygges og legges ut på GitHub Pages automatisk ved push til `main` (`.github/workflows/pages.yml`). Det krever
+at Pages er satt til «Source: GitHub Actions» under Settings → Pages.
+
+## Kilder og lisenser
+
+Koden er under MIT-lisens (se [LICENSE](LICENSE)). Dataene har egne vilkår og må oppgis med kilde ved gjenbruk:
+
+- **NVE:** [FRAM-datasettet](https://zenodo.org/records/17570105) (CC BY 4.0): tilsig, vannkraft, vind, forbruk og
+  værår. Også magasinstatistikk og vannkraftverk fra NVEs åpne API-er (`data/referanse/`, `data/vannkraft/`).
+- **ENTSO-E:** [Transparency Platform](https://transparency.entsoe.eu): priser, forbruk, produksjon, utveksling og
+  handelskapasitet (NTC). Faktiske priser som siteres i notatene (års- og månedssnitt), er ENTSO-Es day-ahead-priser.
+- **SSB:** vannkraftproduksjon og pumpekraft (tabell 08307).
+
+Modellresultatene i `data/resultater/` bygger bare på disse kildene. Data fra Energy-Charts og Nord Pool brukes bare
+internt i valideringen og ligger utenfor git (`data/privat/`).
 
 ## ENTSO-E
 
