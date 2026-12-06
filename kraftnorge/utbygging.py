@@ -18,6 +18,9 @@ from copy import copy
 import numpy as np
 import pandas as pd
 
+# Nettforsterkning nord–sør: der handelskapasiteten (NTC) i 2023 var minst (NO3→NO1 175 MW, NO3→NO5 120 MW i snitt)
+NETT_NORD_SOR = {("NO3", "NO4"): 1000, ("NO1", "NO3"): 1000, ("NO3", "NO5"): 500}
+
 
 def bygg(d, vind=None, forbruk=None, kabler=None):
     """Kopi av inndata med utbygging.

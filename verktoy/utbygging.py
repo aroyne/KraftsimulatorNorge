@@ -26,8 +26,7 @@ UT = inndata.resultatmappe("scenarioer")
 FORDELING = {"NO2": 0.5, "NO3": 0.2, "NO4": 0.3}  # ny vind: mest havvind i sør, resten på land i Midt- og Nord-Norge
 
 
-# Nettforsterkning nord–sør: der handelskapasiteten (NTC) i 2023 var minst (NO3→NO1 175 MW, NO3→NO5 120 MW i snitt)
-NETT_NORD_SOR = {("NO3", "NO4"): 1000, ("NO1", "NO3"): 1000, ("NO3", "NO5"): 500}
+NETT_NORD_SOR = utbygging.NETT_NORD_SOR
 
 
 def vind(twh):

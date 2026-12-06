@@ -25,6 +25,8 @@ DATA = _her / "data" if (_her / "data").exists() else _her.parent.parent / "data
 AAR = pd.read_csv(DATA / "aar.csv")
 UKER = pd.read_csv(DATA / "uker.csv.gz")
 VALG = json.loads((DATA / "valg.json").read_text(encoding="utf-8"))
+# Tilsig per værår (TWh); værårene vises fra tørrest til våtest
+TILSIG = pd.Series({int(a): v for a, v in VALG.get("tilsig Norge TWh", {}).items()}, dtype=float)
 
 KURS = 11.5  # NOK per EUR, fast
 ORE = KURS / 10  # EUR/MWh → øre/kWh
@@ -38,6 +40,8 @@ OMRAADER = {
     "NO4": "Nord (NO4)",
     "NO5": "Vest (NO5)",
 }
+STED = {"Norge": "i hele Norge", "NO1": "i Øst-Norge", "NO2": "i Sør-Norge", "NO3": "i Midt-Norge",
+        "NO4": "i Nord-Norge", "NO5": "i Vest-Norge"}
 SCENARIOER = {
     "lav": "Lave priser: mye fornybar kraft, ingen kriser",
     "normal": "Normale priser, som i 2023",
@@ -57,9 +61,9 @@ def ukekolonne(omr):
     return f"pris {omr}"
 
 
-def velg(df, scen, prod, prod_twh, ind, ind_twh):
+def velg(df, scen, prod, prod_twh, ind, ind_twh, nett="nei"):
     return df[(df["scenario"] == scen) & (df["produksjon"] == prod) & (df["produksjon TWh"] == prod_twh)
-              & (df["industri"] == ind) & (df["industri TWh"] == ind_twh)]
+              & (df["industri"] == ind) & (df["industri TWh"] == ind_twh) & (df["nytt nett"] == nett)]
 
 
 def typisk_aar(tab, omr):
@@ -79,6 +83,9 @@ app_ui = ui.page_sidebar(
         ui.input_radio_buttons("industri", "Ny industri i Norge",
                                {"ingen": "Ingen", "i nord": "I Midt- og Nord-Norge", "i sør": "I Øst- og Sør-Norge"}),
         ui.input_radio_buttons("industri_twh", None, {"10": "10 TWh/år", "20": "20 TWh/år"}, inline=True),
+        ui.input_radio_buttons("nett", "Bygges det nytt strømnett samtidig?",
+                               {"nei": "Nei, dagens nett", "ja": "Ja, sterkere nett mellom nord og sør, og nye kabler "
+                                                                 "til utlandet for den nye kraften"}),
         ui.tags.hr(),
         ui.input_select("omraade", "Hvor bor du?", OMRAADER, selected="Norge"),
         ui.input_radio_buttons("vaer", "Været", VAER, selected="alle"),
@@ -104,7 +111,7 @@ def server(input, output, session):
     def valg():
         prod, ind = input.produksjon(), input.industri()
         return (input.scenario(), prod, 0 if prod == "ingen" else int(input.produksjon_twh()),
-                ind, 0 if ind == "ingen" else int(input.industri_twh()))
+                ind, 0 if ind == "ingen" else int(input.industri_twh()), input.nett())
 
     @reactive.calc
     def aar_med():
@@ -117,7 +124,7 @@ def server(input, output, session):
     @reactive.calc
     def utbygd():
         v = valg()
-        return v[1] != "ingen" or v[3] != "ingen"
+        return v[1] != "ingen" or v[3] != "ingen" or v[5] == "ja"
 
     @reactive.calc
     def vaeraar():
@@ -201,6 +208,8 @@ def server(input, output, session):
             return fig
         p_uten = uten.set_index("værår")[k] * ORE
         p_med = med.set_index("værår")[k] * ORE
+        if not TILSIG.empty:
+            p_uten = p_uten.reindex(TILSIG.reindex(p_uten.index).sort_values().index)
         x = range(len(p_uten))
         if utbygd():
             ax.bar([i - 0.2 for i in x], p_uten.values, 0.4, color=GRAA, label="Uten utbyggingen")
@@ -209,6 +218,8 @@ def server(input, output, session):
         else:
             ax.bar(x, p_uten.values, 0.7, color=BLAA)
         ax.set_xticks(list(x), [str(a)[2:] for a in p_uten.index], fontsize=7)
+        if not TILSIG.empty:
+            ax.set_xlabel("Værår, fra det tørreste (lite nedbør og snø) til det våteste", fontsize=8, color="#52514e")
         ax.set_ylabel("øre/kWh (årssnitt)")
         ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
@@ -216,7 +227,7 @@ def server(input, output, session):
 
     @render.ui
     def forklaring():
-        s, prod, pt, ind, it = valg()
+        s, prod, pt, ind, it, nett = valg()
         med, uten = aar_med(), aar_uten()
         if med.empty:
             return ui.p("")
@@ -233,15 +244,29 @@ def server(input, output, session):
             tekst.append("Prisene i Norge følger prisene i Europa, men ligger lavere fordi vi har mye vannkraft.")
         if prod != "ingen":
             sted = "i Midt- og Nord-Norge" if "nord" in prod else "i Sør-Norge"
-            tekst.append(f"{pt} TWh ny vindkraft {sted} gir mer kraft enn vi bruker. Overskuddet må selges, og prisen "
-                         "faller mest der kraften produseres, fordi nettet ikke klarer å frakte alt videre.")
+            if nett == "ja":
+                tekst.append(f"{pt} TWh ny vindkraft {sted} gir mer kraft enn vi bruker. Med nytt nett og en ny kabel "
+                             "til utlandet kan overskuddet selges til Europa, og prisen faller lite.")
+            else:
+                tekst.append(f"{pt} TWh ny vindkraft {sted} gir mer kraft enn vi bruker. Overskuddet må selges, men "
+                             "kablene til utlandet og nettet mellom nord og sør er fulle i mange timer. Da faller "
+                             "prisen, mest der kraften produseres.")
         if ind != "ingen":
             sted = "i Midt- og Nord-Norge" if ind == "i nord" else "i Øst- og Sør-Norge"
             tekst.append(f"{it} TWh ny industri {sted} bruker mer strøm. Da blir det mindre å selge, og prisen stiger, "
-                         "mest der industrien ligger.")
+                         + ("men nettet sprer økningen over hele landet." if nett == "ja"
+                            else "mest der industrien ligger, fordi nettet bare kan frakte en del av kraften dit."))
         if prod != "ingen" or ind != "ingen":
             tekst.append(f"Prisen er nå ca. {p_nord:.0f} øre/kWh i Midt- og Nord-Norge og {p_sor:.0f} øre/kWh i Sør- "
                          "og Vest-Norge (median over værårene).")
+        if prod != "ingen" or ind != "ingen":
+            annen = velg(AAR, s, prod, pt, ind, it, "nei" if nett == "ja" else "ja")
+            if not annen.empty:
+                p_annen = annen[kolonne(omr)].median() * ORE
+                hvor = STED[omr]
+                tekst.append(f"Nettet betyr mye: {'uten' if nett == 'ja' else 'med'} nytt nett ville prisen {hvor} "
+                             f"vært ca. {p_annen:.0f} øre/kWh i et vanlig år, mot {med[kolonne(omr)].median() * ORE:.0f} "
+                             f"{'med' if nett == 'ja' else 'uten'}.")
         p = med.set_index("værår")[kolonne(omr)] * ORE
         tekst.append(f"Været betyr mye: i et tørt år som {TORT} blir prisen {p[TORT]:.0f} øre/kWh, i et vått år som "
                      f"{VAATT} {p[VAATT]:.0f} øre/kWh. I tørre år er det lite vann i magasinene, og vannet blir "
