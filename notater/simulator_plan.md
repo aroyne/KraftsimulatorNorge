@@ -188,6 +188,7 @@ Fortsatt åpent:
    kjøre i appen, eller en enkel responsmodell tilpasset de forhåndsberegnede kjøringene.
    Andre kandidater: sol, kabel til utlandet, nett nord–sør.
 3. **Tørre år på rad:** skal appen vise værårene etter hverandre (`kjor_rekke`), eller bare hvert år for seg?
-4. **Hvor skal den ligge?** GitHub Pages som Energia, eller et annet sted.
+4. ~~**Hvor skal den ligge?**~~ GitHub Pages, som Energia: bygges og publiseres ved push til `main`
+   (`.github/workflows/pages.yml`).
 5. **Begrensninger som må sies:** NTC-snitt 2019–2024, ett samlet magasin i vannverdiene, forventningen som fast
    faktor, kontinentet påvirkes bare lite av norsk utbygging.

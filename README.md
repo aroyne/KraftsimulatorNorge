@@ -70,6 +70,9 @@ shiny run apper/simulator/app.py        # lokalt
 python apper/bygg.py --vis              # bygget til nettleseren (Shinylive) → bygg/, klar for GitHub Pages
 ```
 
+Appen bygges og legges ut på GitHub Pages automatisk ved push til `main` (`.github/workflows/pages.yml`). Det krever
+at Pages er satt til «Source: GitHub Actions» under Settings → Pages.
+
 ## Kilder og lisenser
 
 Koden er under MIT-lisens (se [LICENSE](LICENSE)). Dataene har egne vilkår og må oppgis med kilde ved gjenbruk:
