@@ -245,7 +245,7 @@ def _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet, nest
 
 
 def kjor_rekke(d, navn, aar=None, beta=0.02, vind=True, forbruk=True, kontinent=True, sdp_vaer="kontinent",
-               forventet=None, forventning="første", logg=False):
+               forventet=None, forventning="første", logg=False, forsyning=False):
     """Værårene etter hverandre i den rekkefølgen de kom (standard 1991–2019): fyllingen ved slutten av ett år er
     startfyllingen neste år (det første året starter med normal fylling). Da kommer det med at tørre (og våte) år
     ofte kommer etter hverandre. Kjøres i én prosess (ca. 10 s per år).
@@ -253,6 +253,7 @@ def kjor_rekke(d, navn, aar=None, beta=0.02, vind=True, forbruk=True, kontinent=
     første året; deretter ventes neste år å bli som i år (×1), mens prisnivået på kontinentet blir værende. «hvert»:
     forventningen gjentas hvert år (prisene ventes å stige/falle videre hvert år, uten at de gjør det; da tapper
     lav og fyller krise magasinene år for år).
+    forsyning=True: nøkkeltallene får også forsyningssikkerhet i de verste timene (kraftnorge.forsyning).
     Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
     aar = list(aar or range(1991, 2020 if vind else 2021))
     ds, tab, vaer = _forbered(d, navn, beta, vind, forbruk, kontinent, sdp_vaer, forventet)
@@ -263,13 +264,37 @@ def kjor_rekke(d, navn, aar=None, beta=0.02, vind=True, forbruk=True, kontinent=
         raise ValueError(f"ukjent forventning: {forventning}")
     rader, uker, fylling = {}, {}, "normal"
     for i, a in enumerate(aar):
-        _start(ds, tab if i == 0 else tab_senere, beta, vaer)
+        _start(ds, tab if i == 0 else tab_senere, beta, vaer, forsyning=forsyning)
         rad, uke, fylling = _simuler_vaeraar(a, fylling)
         rader[a], uker[a] = rad, uke
         if logg:
             print(f"  {navn} {a}: Norge {rad['Norge (EUR/MWh)']:.0f} EUR/MWh, fylling 1. jan "
                   f"{rad['Fylling Norge 1. jan (%)']:.0f} %", flush=True)
     return pd.DataFrame(rader).T, pd.DataFrame(uker)
+
+
+def kjor_rekker(d, navn, rekker, beta=0.02, sdp_vaer="kontinent", forventning="første", forsyning=True,
+                logg=False):
+    """Korte rekker av værår, f.eks. tørre år på rad: [[2002, 2003], [2010, 1996]]. Hver rekke starter med normal
+    fylling 1. januar det første året; fyllingen ved slutten av et år er starten på det neste (som i kjor_rekke).
+    Vannverdiene regnes én gang for alle rekkene. Forventningen som i kjor_rekke.
+    Returnerer en tabell med én rad per år i hver rekke (kolonnene rekke, år nr., værår og nøkkeltallene, med
+    forsyningssikkerhet når forsyning=True)."""
+    ds, tab, vaer = _forbered(d, navn, beta, True, True, True, sdp_vaer, None)
+    tab_senere = tab
+    if forventning == "første" and SCENARIOER[navn]["neste_aar"] != 1.0:
+        tab_senere = _forbered(d, navn, beta, True, True, True, sdp_vaer, None, neste_aar=1.0)[1]
+    rader = []
+    for rekke in rekker:
+        fylling = "normal"
+        for i, a in enumerate(rekke):
+            _start(ds, tab if i == 0 else tab_senere, beta, vaer, forsyning=forsyning)
+            rad, _, fylling = _simuler_vaeraar(a, fylling)
+            rader.append({"rekke": "–".join(map(str, rekke)), "år nr.": i + 1, "værår": a, **rad})
+            if logg:
+                print(f"  {navn} {rader[-1]['rekke']} ({a}): Norge {rad['Norge (EUR/MWh)']:.0f} EUR/MWh, fylling "
+                      f"1. jan {rad['Fylling Norge 1. jan (%)']:.0f} %", flush=True)
+    return pd.DataFrame(rader)
 
 
 def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, kontinent=True,

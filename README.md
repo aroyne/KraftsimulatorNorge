@@ -36,7 +36,7 @@ verste timene. Resultatene er forhåndsberegnet over 29 værår.
 - [Størrelser, flere valg og spillvarme](notater/storrelser_og_spillvarme.md): hva valgene tilsvarer, interpolasjon, fjernvarme og spillvarme
 - [Elektrifisering og bedre bygg](notater/elektrifisering.md): elbiler og bygg; årsprisen følger mengden, toppen følger når strømmen brukes
 - [Sol, mer vannkraft og lagring](notater/sol_vannkraft_lagring.md): solceller på tak (potensial og virkning), opprusting, større turbiner, pumpekraft og batterier; lagring endrer årsprisen lite i Norge
-- [Forsyningssikkerhet i de verste timene](notater/forsyningssikkerhet.md): knapphet viser seg som pris og lav fylling, ikke som for lite effekt
+- [Forsyningssikkerhet i de verste timene](notater/forsyningssikkerhet.md): knapphet viser seg som pris og lav fylling, ikke som for lite effekt; tørre år på rad er den største risikoen, særlig med mye industri i nord uten nytt nett
 - [Kontroll av tilnærmingene i simulatoren](notater/kontroll_tilnaerming.md): interpolasjon og sammenlegging mot nøyaktige kjøringer
 - [FRAM-datasettet (NVE)](notater/fram_datasett.md): åpent datasett for Nord-Europa, CC BY 4.0
 - [ODIN (KTH)](notater/odin.md): åpen nordisk dispatchmodell i Python
@@ -76,6 +76,7 @@ python verktoy/utbygging.py             # utbygging i Norge, på plass eller ven
 python verktoy/forhandsberegn.py        # rutenett av valg over værårene til simulatoren → data/resultater/simulator/
 python verktoy/regn_liste.py sol        # egne lister ved siden av (nord, sol, mer); samles med forhandsberegn.py --samle
 python verktoy/regn_forsyning.py        # de verste timene, ett valg om gangen → data/resultater/simulator/forsyning.csv
+python verktoy/torre_aar.py             # tørre år på rad (2002–2003, 2010 og så 1996 osv.) → data/resultater/torre_aar/
 python verktoy/kontroller_tilnaerming.py  # kontroll av appens tilnærminger (--sammenlign) → data/privat/
 ```
 
@@ -93,8 +94,8 @@ at Pages er satt til «Source: GitHub Actions» under Settings → Pages.
 
 Koden er under MIT-lisens (se [LICENSE](LICENSE)). Dataene har egne vilkår og må oppgis med kilde ved gjenbruk:
 
-- **NVE:** [FRAM-datasettet](https://zenodo.org/records/17570105) (CC BY 4.0): tilsig, vannkraft, vind, forbruk og
-  værår. Også magasinstatistikk og vannkraftverk fra NVEs åpne API-er (`data/referanse/`, `data/vannkraft/`).
+- **NVE:** [FRAM-datasettet](https://zenodo.org/records/17570105) (CC BY 4.0): tilsig, vannkraft, vind, sol
+  (profiler per område, brukt til solceller på tak), forbruk og værår. Også magasinstatistikk og vannkraftverk fra NVEs åpne API-er (`data/referanse/`, `data/vannkraft/`).
 - **ENTSO-E:** [Transparency Platform](https://transparency.entsoe.eu): priser, forbruk, produksjon, utveksling og
   handelskapasitet (NTC). Faktiske priser som siteres i notatene (års- og månedssnitt), er ENTSO-Es day-ahead-priser.
 - **SSB:** vannkraftproduksjon og pumpekraft (tabell 08307).

@@ -92,6 +92,12 @@ if (DATA / "forsyning.csv").exists():
     _f = pd.read_csv(DATA / "forsyning.csv")
     FORSYNING = {(s, p, int(pt), i, int(it), n): t for (s, p, pt, i, it, n), t in
                  _f.groupby(["scenario", "produksjon", "produksjon TWh", "industri", "industri TWh", "nytt nett"])}
+# Tørre år på rad, for noen valg (verktoy/torre_aar.py): det siste året i hver rekke
+TORRE = {}
+if (DATA / "torre_aar.csv").exists():
+    _t = pd.read_csv(DATA / "torre_aar.csv")
+    TORRE = {(s, p, int(pt), i, int(it), n): t.set_index("rekke") for (s, p, pt, i, it, n), t in
+             _t.groupby(["scenario", "produksjon", "produksjon TWh", "industri", "industri TWh", "nytt nett"])}
 # Tilsig per værår (TWh); værårene vises fra tørrest til våtest
 TILSIG = pd.Series({int(a): v for a, v in VALG.get("tilsig Norge TWh", {}).items()}, dtype=float)
 
@@ -362,6 +368,58 @@ def verste_timer_html(med, uten, gruppe, scen):
     return ui.HTML(f"<table style='border-collapse:collapse;font-size:0.92em'>{hode}{''.join(linjer)}</table>")
 
 
+# ---- Tørre år på rad ----
+REKKER = [("1996", "1996 alene", "det tørreste året, fra vanlig fylling"),
+          ("2002–2003", "2002 og 2003", "tørre år som kom etter hverandre"),
+          ("2009–2010", "2009 og 2010", "tørre år som kom etter hverandre"),
+          ("1996–1997", "1996 og 1997", "fylling på bare 37 % ved nyttår før 1997"),
+          ("2010–1996", "2010 og så 1996", "konstruert: de to tørreste årene rett etter hverandre")]
+TORRE_VALG = "industri i nord eller sør, vind på land i nord eller opprusting av vannkraft"
+
+
+def torre_tabell(scen, valget, nett):
+    """(uten, med) for tørre år på rad: tabellene per rekke, med = None hvis valget ikke er regnet."""
+    uten = TORRE.get((scen, "ingen", 0, "ingen", 0, nett))
+    if valget is None:
+        return uten, None
+    plass, navn, twh, _ = valget
+    if twh != int(twh):
+        return uten, None
+    nokkel = (scen, navn, int(twh), "ingen", 0, nett) if plass == "prod" else (scen, "ingen", 0, navn, int(twh), nett)
+    return uten, TORRE.get(nokkel)
+
+
+def torre_html(uten, med):
+    """Tabell: pris og forbruk som ikke blir dekket det andre tørre året, uten og med valget."""
+    th = "padding:4px 10px;text-align:right;font-weight:600"
+    kol = [("Uten utbyggingen", uten)] + ([("Med valget", med)] if med is not None else [])
+    hode = "<tr><th style='padding:4px 10px'></th>" + "".join(
+        f"<th style='{th}'>{n}: pris</th><th style='{th}'>{n}: ikke dekket</th>" for n, _ in kol) + "</tr>"
+    linjer = []
+    for r, tekst, forkl in REKKER:
+        celler = []
+        for _, t in kol:
+            x = t.loc[r]
+            g = x["Udekket forbruk Norge (GWh)"]
+            celler += [f"{_tall(x['Norge (EUR/MWh)'] * ORE)} øre/kWh",
+                       "–" if g < 0.5 else f"<b>{_tall(g)} GWh</b> ({_tall(x['Timer med udekket forbruk Norge'])} timer)"]
+        td = "".join(f"<td style='padding:4px 10px;text-align:right'>{c}</td>" for c in celler)
+        linjer.append(f"<tr><td style='padding:4px 10px'>{tekst}<br><span style='color:{GRAA};font-size:0.8em'>"
+                      f"{forkl}</span></td>{td}</tr>")
+    return ui.HTML(f"<table style='border-collapse:collapse;font-size:0.92em'>{hode}{''.join(linjer)}</table>")
+
+
+def nord_torr_advarsel(ind, it, nett):
+    """Advarsel om tørre år på rad med mye ny industri i nord uten nytt nett nord–sør, eller None."""
+    if not ind.endswith("i nord") or it < 10 or nett in ("ja", "nord–sør"):
+        return None
+    return ("Tørre år på rad: med 10 TWh eller mer ny industri i Midt- og Nord-Norge og uten nytt nett nord–sør "
+            "kan det bli for lite strøm i nord når to tørre år kommer etter hverandre, slik de gjorde i 1996–97, "
+            "2002–03 og 2009–10. I modellen skjer det i alle tre med vanlige priser i Europa. Prisen i Midt-Norge blir "
+            "da flere kroner per kWh i mange timer, og noe forbruk må kobles ut. Med nytt nett nord–sør forsvinner "
+            "nesten alt dette. Se «Tørre år på rad» under «De verste timene».")
+
+
 # ---- Figurer som SVG ----
 # Figurene tegnes som SVG-tekst i stedet for med matplotlib: det er mye raskere i nettleseren (Python kjører der som
 # WebAssembly, og matplotlib er tungt å kjøre ved hvert klikk), og appen blir mindre å laste ned.
@@ -497,7 +555,7 @@ OM = ui.div(
         ui.tags.li("At Europa også endrer seg over tid: prisnivået er satt i scenarioet, og Europa svarer bare litt på "
                    "norsk handel."),
         ui.tags.li("Forsyningssikkerhet bare delvis: «De verste timene» viser knapphetspriser, fylling og margin, men "
-                   "ett år om gangen (ikke flere tørre år på rad), uten reserver og feil på kraftverk og linjer, og uten "
+                   "ett år om gangen; tørre år på rad er bare regnet for noen valg. Uten reserver og feil på kraftverk og linjer, og uten "
                    "om nettet lokalt tåler mer forbruk."),
         ui.tags.li("Pumpekraft og batterier: hvordan de kjøres, er forenklet (pumpekraften pumper bare når det er "
                    "overskudd; batteriene lader under snittprisen det siste døgnet). Vannverdiene tar ikke hensyn til dem."),
@@ -566,7 +624,8 @@ app_ui = ui.page_sidebar(
     ui.card(ui.card_header("Strømprisen gjennom året"), ui.output_ui("figur_aar")),
     ui.card(ui.card_header("Strømprisen i hvert værår"), ui.output_ui("figur_vaeraar")),
     ui.card(ui.card_header("Hvorfor blir det slik?"), ui.output_ui("forklaring")),
-    ui.card(ui.card_header("De verste timene: er det nok strøm?"), ui.output_ui("verste_timer")),
+    ui.card(ui.card_header("De verste timene: er det nok strøm?"), ui.output_ui("verste_timer"),
+            ui.h6("Tørre år på rad", style="margin-top:1em"), ui.output_ui("torre_aar")),
     ui.accordion(ui.accordion_panel("Om simulatoren, og hva prisen betyr for strømregningen", OM), open=False),
     ui.tags.p(
         "Modellresultater, ikke prognoser. Prisene er engrospriser (uten nettleie, avgifter og påslag), regnet om med "
@@ -840,6 +899,37 @@ def server(input, output, session):
                       *[ui.tags.p(t, style="margin-top:0.8em;font-size:0.92em") for t in tekst])
 
     @render.ui
+    def torre_aar():
+        s, prod, pt, ind, it, nett, tillegg, europa = valg()
+        if not TORRE:
+            return ui.p("Beregnes ennå.", style=f"color:{GRAA}")
+        if s not in ("normal", "krise"):
+            return ui.p("Tørre år på rad er regnet for scenarioene normal og krise.", style=f"color:{GRAA}")
+        fv = forsyning_valg(prod, pt, ind, it, nett, tillegg)
+        valget, n = fv if fv is not None else (None, "ja" if nett in ("ja", "nord–sør") else "nei")
+        uten, med = torre_tabell(s, valget, n)
+        uten_dagens = uten is None and n == "ja"
+        if uten_dagens:  # ingen utbygging er bare regnet med dagens nett
+            uten = TORRE.get((s, "ingen", 0, "ingen", 0, "nei"))
+        if uten is None:
+            return ui.p("Ikke beregnet.", style=f"color:{GRAA}")
+        tekst = ["Ellers regnes hvert værår for seg, med vanlig fylling i magasinene 1. januar. Den største risikoen "
+                 "for Norge er likevel at magasinene ikke fylles opp mellom to tørre år. Tabellen viser det andre "
+                 "året i hver rekke (pris i Norge og forbruk som ikke blir dekket)"
+                 + (", med nytt nett nord–sør." if n == "ja" else ", med dagens nett.")]
+        if med is None and (fv is None or valget is not None):
+            tekst.append(f"Tørre år på rad er bare regnet for ingen utbygging og for {TORRE_VALG} (10 eller 20 "
+                         "TWh, bare ett valg om gangen). Tabellen viser derfor bare dagens system.")
+        tekst.append("«Ikke dekket» betyr at det ikke er nok vann eller import, og prisen når taket i modellen. Modellen "
+                     "har ikke reservekraft eller ekstra sparing når prisen er svært høy, så tallet viser at det "
+                     "trengs tiltak (sparing, rasjonering, reservekraft), ikke hvor mye som faktisk må kobles ut.")
+        if uten_dagens:
+            tekst.append("«Uten utbyggingen» er her med dagens nett.")
+        if europa != "som i dag":
+            tekst.append("Tallene er regnet med Europa som i dag.")
+        return ui.div(torre_html(uten, med), *[ui.tags.p(t, style="margin-top:0.8em;font-size:0.92em") for t in tekst])
+
+    @render.ui
     def forklaring():
         s, prod, pt, ind, it, nett, tillegg, europa = valg()
         med, uten = aar_med(), aar_uten()
@@ -954,6 +1044,9 @@ def server(input, output, session):
         tekst.append(f"Været betyr mye: i et tørt år som {TORT} blir prisen {p[TORT]:.0f} øre/kWh, i et vått år som "
                      f"{VAATT} {p[VAATT]:.0f} øre/kWh. I tørre år er det lite vann i magasinene, og vannet blir "
                      "mer verdt.")
+        advarsel = nord_torr_advarsel(ind, it, nett)
+        if advarsel:
+            tekst.append(ui.p(ui.tags.b("Merk: "), advarsel))
         if usikker_kombinasjon(prod, ind, it, nett, tillegg):
             tekst.append("Merk: dette valget er satt sammen av flere modellkjøringer. Med mye ny industri i Midt- og "
                          "Nord-Norge og uten sterkere nett nord–sør er det nesten for lite kraft i nord, og da øker "

@@ -44,7 +44,7 @@ def pakk(tmp):
     (mappe / "requirements.txt").write_text("pandas\n")
     shutil.copy(ROT / "LICENSE", mappe / "LICENSE")  # MIT-lisensen følger koden
     (mappe / "data").mkdir()
-    for navn in ["valg.json", "KILDER.txt", "forsyning.csv"]:
+    for navn in ["valg.json", "KILDER.txt", "forsyning.csv", "torre_aar.csv"]:
         if (RESULTATER / navn).exists():
             shutil.copy(RESULTATER / navn, mappe / "data" / navn)
     # Slanke data: bare kolonnene appen bruker, med kombinasjonene nummerert (app.slank)

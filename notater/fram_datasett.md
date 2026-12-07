@@ -18,7 +18,7 @@ Sjekket 2026-12-03. Pakket ut i `eksterne_data/fram_demo_v0.2/` (ca. 540 MB, hol
 | Vannkraft | **690 norske kraftverk** (231 svenske, 9 finske), 1463 moduler, 982 magasiner, 136 vassdrag, med vannveier, pumper, forbitapping, PQ-kurver og magasinkurver | Detaljert, på EMPS-nivå. Kan samles til ett magasin per område. |
 | Tilsig | 160 tilsigsserier, **daglige, 1981–2020** (40 år); normalperiode 1991–2020 | Lang nok til tørrår (1996, 2010) |
 | Vind | Timeserier **1951–2019** (69 år), «stock» og «new» per område. Norge: bare **vind på land** (≈5,1 GW i 2023) | **Mangler norsk havvind.** Profil må lages selv. |
-| Sol | Timeserier 1951–2019. Norge: nesten null (17 MW i 2025) | Profiler finnes for NO-områdene |
+| Sol | Timeserier 1951–2019. Norge: nesten null (17 MW i 2025) | Profiler finnes for NO-områdene; brukt til solceller på tak i simulatoren (samme lisens, CC BY 4.0) |
 | Forbruk | Norge delt i **bygninger / industri / annet** per område, i alt ≈134 TWh (2023). Årstall 2021, 2023, 2025. Profiler for 2023 + temperaturavhengige profiler for **værår 1960–2020** | Passer godt med sektormodellene fra Energia |
 | Overføring | 94 forbindelser med kapasitet (NTC) og tap for 2021/2023/2025, inkl. alle interne NO-snitt og kablene (NordLink, NSL, NorNed, Skagerrak) | Klar til bruk |
 | Termisk | 2206 enheter (mest Tyskland) med brensel, virkningsgrad og CO₂ | Gir prisdannelse i Europa |
