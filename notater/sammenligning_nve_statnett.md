@@ -61,9 +61,38 @@ Sannsynlige årsaker, i rekkefølge:
 3. **Kontinentet svarer lite** på norsk eksport og import (β), og forventningen er en fast faktor. Testene i
    [simulator_plan.md](simulator_plan.md) viste likevel at β betyr lite for utslagene.
 
+## Kalibrering: fleksibelt forbruk
+
+Gjort 6. desember 2026 (`kraftnorge/fleks.py`). En del av forbruket i Norge svarer nå på prisen: «ned» reduserer
+forbruket når prisen er høy (industri, forbruk som kan utsettes), «opp» bruker mer når prisen er lav (elkjeler,
+hydrogen). Prisene for trinnene er faktorer av prisnivået på kontinentet. Kalibrert med ett år (2023-været, scenario
+normal, 10 TWh av hver utbygging), øre/kWh per TWh:
+
+| MW hver vei | Trinn (× kontinentet) | Industri i sør, i sør | Havvind i sør, i sør | Landvind i nord, i NO4 | Pris uten utbygging (EUR/MWh) |
+|---|---|---|---|---|---|
+| 0 (før) | – | +1,82 | −2,01 | −2,91 | 57,9 |
+| 1000 | ned 1,0–1,5, opp 0,2–0,5 | +1,65 | −1,76 | −2,59 | 58,3 |
+| 2500 | ned 1,0–1,5, opp 0,2–0,5 | +1,46 | −1,51 | −2,29 | 58,7 |
+| **2500 (valgt)** | **ned 0,8–1,2, opp 0,35–0,65** | **+1,18** | **−1,15** | **−1,90** | **58,4** |
+| 5000 | ned 0,8–1,2, opp 0,35–0,65 | +0,84 | −0,81 | −1,38 | 58,4 |
+| NVE | | ca. +1,0 | −1,0 til −1,2 | ca. −1,7 | |
+
+- **Hvor trinnene ligger, betyr mer enn hvor mange MW.** Prisen i Norge er ca. 0,7 × kontinentet; trinn langt unna
+  det brukes sjelden.
+- **2500 MW hver vei** treffer NVE på alle tre, og endrer prisen uten utbygging under 1 %. Uten utbygging flyttes ca.
+  3,5 TWh hver vei i løpet av året; med 10 TWh industri reduseres forbruket med 6,4 TWh, med 10 TWh havvind øker det
+  med 6,4 TWh.
+- **I hele rutenettet** (29 værår, normal, uten nett, 7. desember) er utslagene per TWh nå +1,2 øre/kWh i sør for
+  10 TWh industri i sør (før +2,0), −1,2 i sør for 10 TWh havvind i sør (før −2,0) og −2,0 i nord (snitt NO3/NO4)
+  for 10 TWh landvind i nord (før −3,1), dvs. omtrent som hos NVE. «Før» er her regnet på samme måte (snitt for sør og
+  nord), og er litt større enn i tabellen over, som brukte enkeltområder og Norge.
+- **Det er mer fleksibelt forbruk enn Norge har i dag** (elkjeler er 1–2 GW), men på linje med det NVE regner med
+  mot 2035 (hydrogen, datasentre, mer fleksibel industri). Det er altså en kalibrering, ikke en beskrivelse av
+  dagens forbruk: den står for alt som demper prisutslagene i virkeligheten og mangler i modellen (punkt 2 og 3 over).
+
 ## Forslag
 
-1. **Fleksibelt forbruk:** la en del av forbruket (f.eks. industri og elkjeler) redusere ved høye priser og øke ved
+1. ~~**Fleksibelt forbruk:**~~ (gjort, se over) la en del av forbruket (f.eks. industri og elkjeler) redusere ved høye priser og øke ved
    lave, og kalibrer mengden slik at utslaget per TWh blir som hos NVE (ca. 1 øre/kWh). Deretter kjøres rutenettet på
    nytt.
 2. **I appen:** inntil det er gjort, bør teksten si at utslagene trolig er for store, og at NVE finner ca. 1 øre/kWh

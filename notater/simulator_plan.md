@@ -45,7 +45,7 @@ Modellen er for treg til å kjøre mens brukeren venter (ett værår tar ca. 1 m
 | Valg | Verdier |
 |---|---|
 | Scenario (prisnivå og forventning på kontinentet) | krise, normal, lav |
-| Ny produksjon | ingen; vind på land i nord (NO3/NO4) eller havvind i sør (NO2): 10 eller 20 TWh/år |
+| Ny produksjon | ingen; vind på land i nord (NO3/NO4), havvind i sør (NO2), kjernekraft i Midt-Norge (NO3) eller på Østlandet (NO1): 10 eller 20 TWh/år |
 | Ny industri (flatt forbruk) | ingen; i nord (NO3/NO4) eller i sør (NO1/NO2): 10 eller 20 TWh/år |
 | Nytt nett samtidig | nei; ja (nett nord–sør, og for ny produksjon en kabel NO2–Tyskland på 1400 MW per 10 TWh) |
 | Utbyggingen er | på plass |
@@ -79,43 +79,62 @@ til 168 TWh i 2000), så de tørre og dyre årene står til venstre. Valget «ny
 
 Mangler: fyllingen og et eget nord/sør-tall.
 
-### Resultatene (rutenettet, 5.–6. desember 2026)
+### Resultatene (rutenettet, 7. desember 2026, med fleksibelt forbruk)
 
 Median over værårene, EUR/MWh (nord = snitt NO3/NO4, sør = snitt NO1/NO2/NO5), én utbygging om gangen, uten nytt nett:
 
 | Utbygging | Normal: Norge | nord | sør | Krise: Norge | nord | sør | Lav: Norge | nord | sør |
 |---|---|---|---|---|---|---|---|---|---|
-| Ingen | 59 | 50 | 65 | 159 | 145 | 174 | 23 | 20 | 27 |
-| Vind på land i nord, 10 TWh | 48 | 23 | 58 | 134 | 78 | 160 | 18 | 7 | 23 |
-| Vind på land i nord, 20 TWh | 38 | 7 | 52 | 113 | 29 | 151 | 11 | 2 | 17 |
-| Havvind i sør, 10 TWh | 43 | 40 | 48 | 130 | 123 | 141 | 14 | 14 | 17 |
-| Havvind i sør, 20 TWh | 26 | 29 | 28 | 95 | 98 | 101 | 8 | 9 | 7 |
-| Industri i nord, 10 TWh | 74 | 75 | 72 | 201 | 220 | 189 | 31 | 32 | 32 |
-| Industri i nord, 20 TWh | 112 | 153 | 76 | 341 | 514 | 191 | 48 | 66 | 35 |
-| Industri i sør, 10 TWh | 74 | 58 | 82 | 188 | 163 | 209 | 33 | 24 | 36 |
-| Industri i sør, 20 TWh | 86 | 64 | 95 | 219 | 180 | 239 | 40 | 28 | 45 |
+| Ingen | 60 | 52 | 64 | 163 | 151 | 172 | 25 | 22 | 27 |
+| Vind på land i nord, 10 TWh | 53 | 35 | 61 | 146 | 109 | 165 | 22 | 14 | 26 |
+| Vind på land i nord, 20 TWh | 45 | 18 | 58 | 130 | 62 | 161 | 18 | 6 | 24 |
+| Havvind i sør, 10 TWh | 52 | 48 | 54 | 145 | 140 | 151 | 20 | 19 | 22 |
+| Havvind i sør, 20 TWh | 42 | 42 | 43 | 126 | 128 | 129 | 16 | 16 | 16 |
+| Kjernekraft i Midt-Norge, 10 TWh | 52 | 35 | 60 | 145 | 110 | 165 | 21 | 14 | 25 |
+| Kjernekraft i Midt-Norge, 20 TWh | 45 | 16 | 58 | 127 | 60 | 161 | 18 | 5 | 24 |
+| Kjernekraft på Østlandet, 10 TWh | 51 | 47 | 53 | 143 | 139 | 150 | 20 | 19 | 22 |
+| Kjernekraft på Østlandet, 20 TWh | 41 | 41 | 43 | 123 | 125 | 127 | 15 | 16 | 16 |
+| Industri i nord, 10 TWh | 68 | 67 | 68 | 186 | 189 | 182 | 29 | 29 | 29 |
+| Industri i nord, 20 TWh | 79 | 87 | 72 | 227 | 252 | 189 | 34 | 37 | 31 |
+| Industri i sør, 10 TWh | 68 | 56 | 74 | 181 | 160 | 195 | 30 | 24 | 33 |
+| Industri i sør, 20 TWh | 77 | 60 | 84 | 200 | 170 | 219 | 34 | 26 | 38 |
 
 Med nytt nett (nord–sør, og 1400 MW kabel NO2–Tyskland per 10 TWh ny produksjon), samme oppsett:
 
 | Utbygging | Normal: Norge | nord | sør | Krise: Norge | nord | sør | Lav: Norge | nord | sør |
 |---|---|---|---|---|---|---|---|---|---|
-| Ingen (bare nett nord–sør) | 56 | 54 | 58 | 159 | 153 | 163 | 22 | 21 | 23 |
-| Vind på land i nord, 10 TWh | 51 | 45 | 55 | 149 | 135 | 159 | 18 | 16 | 19 |
-| Vind på land i nord, 20 TWh | 44 | 29 | 54 | 138 | 103 | 159 | 13 | 8 | 17 |
-| Havvind i sør, 10 TWh | 51 | 50 | 53 | 151 | 148 | 155 | 18 | 18 | 18 |
-| Havvind i sør, 20 TWh | 46 | 45 | 47 | 147 | 142 | 148 | 13 | 12 | 13 |
-| Industri i nord, 10 TWh | 72 | 71 | 72 | 192 | 193 | 192 | 30 | 29 | 31 |
-| Industri i nord, 20 TWh | 86 | 87 | 84 | 225 | 237 | 214 | 39 | 39 | 38 |
-| Industri i sør, 10 TWh | 71 | 67 | 73 | 190 | 181 | 193 | 30 | 28 | 31 |
-| Industri i sør, 20 TWh | 84 | 78 | 86 | 218 | 207 | 221 | 38 | 34 | 39 |
+| Ingen (bare nett nord–sør) | 59 | 56 | 60 | 163 | 157 | 166 | 24 | 23 | 25 |
+| Vind på land i nord, 10 TWh | 56 | 49 | 59 | 154 | 144 | 162 | 22 | 19 | 24 |
+| Vind på land i nord, 20 TWh | 50 | 39 | 57 | 147 | 121 | 163 | 19 | 14 | 22 |
+| Havvind i sør, 10 TWh | 56 | 53 | 57 | 157 | 154 | 160 | 22 | 21 | 22 |
+| Havvind i sør, 20 TWh | 52 | 50 | 53 | 153 | 150 | 154 | 18 | 18 | 19 |
+| Kjernekraft i Midt-Norge, 10 TWh | 55 | 50 | 58 | 155 | 145 | 162 | 22 | 20 | 23 |
+| Kjernekraft i Midt-Norge, 20 TWh | 50 | 39 | 56 | 148 | 122 | 161 | 19 | 14 | 22 |
+| Kjernekraft på Østlandet, 10 TWh | 55 | 52 | 57 | 154 | 149 | 157 | 22 | 20 | 22 |
+| Kjernekraft på Østlandet, 20 TWh | 49 | 46 | 51 | 147 | 138 | 150 | 18 | 17 | 19 |
+| Industri i nord, 10 TWh | 67 | 66 | 67 | 183 | 182 | 183 | 29 | 28 | 29 |
+| Industri i nord, 20 TWh | 75 | 75 | 74 | 204 | 207 | 199 | 33 | 33 | 33 |
+| Industri i sør, 10 TWh | 67 | 64 | 68 | 182 | 173 | 184 | 29 | 26 | 30 |
+| Industri i sør, 20 TWh | 75 | 70 | 76 | 200 | 190 | 203 | 33 | 30 | 34 |
 
-Med nett blir utslagene omtrent halvert eller mer, og forskjellen mellom nord og sør nesten borte for industri. I
-krisen gir vind mindre utslag enn i normal (relativt): med kabler følger Norge den høye prisen i Europa. Vind på land
-i nord gir fortsatt lav pris i nord, fordi nettet nord–sør (+1000 MW) er lite mot 20 TWh (2,3 GW i snitt).
+Med fleksibelt forbruk (fra 7. desember, se under) er utslagene uten nett ca. 30–50 % mindre enn i første kjøring
+(5.–6. desember): 20 TWh havvind i sør gir 42 EUR/MWh i Norge (før 26), 20 TWh industri i nord 79 (før 112), og
+vind på land i nord 18 i nord (før 7). De første tallene ligger i git-historikken og i `data/privat/deler_uten_fleks/`.
 
-Retningen er rimelig: vind senker prisen mest der den bygges, industri øker den mest der den ligger, og nettet
-mellom nord og sør skiller områdene. Men utslagene er store: 20 TWh havvind i sør halverer prisen, og 20 TWh
-industri i nord gir svært høye priser i nord.
+Med nett blir utslagene omtrent halvert igjen, og forskjellen mellom nord og sør nesten borte for industri. I krisen
+gir ny produksjon mindre utslag enn i normal (relativt): med kabler følger Norge den høye prisen i Europa. Vind på
+land og kjernekraft i nord gir fortsatt lavere pris i nord, fordi nettet nord–sør (+1000 MW) er lite mot 20 TWh
+(2,3–2,5 GW i snitt).
+
+**Kjernekraft gir nesten samme priser som vind på samme sted** (normal, 20 TWh, uten nett: Midt-Norge 45 mot 45 for
+vind på land i nord, Østlandet 41 mot 42 for havvind i sør; vinterpris 46,5 mot 47,5 i sør). Vannmagasinene jevner ut
+at vinden varierer, så **hvor** kraften bygges og om nettet følger med, betyr mye mer enn **hva slags** kraft det er.
+Kjernekraften gir litt lavere pris om vinteren og i tørre år (1996: 65 mot 66 for havvind), men forskjellen er liten.
+Modellen ser ikke det kjernekraft kan gi utover energien: sikker effekt i kalde, vindstille timer med lite vann, og
+mindre behov for nett for å dekke slike timer. Kostnaden for å bygge er heller ikke med.
+
+Retningen er rimelig: ny produksjon senker prisen mest der den bygges, industri øker den mest der den ligger, og
+nettet mellom nord og sør skiller områdene.
 
 ### Nettet forklarer de store utslagene (6. desember 2026)
 
@@ -151,7 +170,7 @@ appen viser begge deler så forskjellen synes.
 
 Fortsatt åpent:
 
-- **Industri som er fleksibel** (kan redusere ved høye priser) ville dempet prisene i nord. Nå er forbruket flatt.
+- ~~**Industri som er fleksibel**~~ er med fra 6. desember (se under).
 - **Vind på land i nord gir nær null i nord** uten nett (20 TWh: 7 i normal, 2 i lav). Det er rimelig når nettet er
   fullt, men bør forklares (avkorting, lav pris for produsentene).
 - **Sammenligning med NVE og Statnett** (6. desember, se [sammenligning_nve_statnett.md](sammenligning_nve_statnett.md)):
@@ -172,12 +191,15 @@ Fortsatt åpent:
 
 ## Neste steg og åpne spørsmål
 
-Først:
+Gjort 6.–7. desember (rutenettet kjørt på nytt, 270 kombinasjoner):
 
-- **Fleksibelt forbruk** (industri, elkjeler) som svarer på prisen, kalibrert mot NVE (ca. 1 øre/kWh per TWh), før
-  appen vises fram. Se [sammenligning_nve_statnett.md](sammenligning_nve_statnett.md).
-- **Kjernekraft som valg** (ønsket 6. desember): nesten flat produksjon (f.eks. 1 GW ≈ 8 TWh/år med
-  ca. 90 % brukstid og revisjon om sommeren), på steder som er diskutert. Krever nye kjøringer av rutenettet.
+- **Fleksibelt forbruk** (`kraftnorge/fleks.py`): 2500 MW i Norge som reduserer forbruket ved høye priser
+  (0,8–1,2 × prisnivået på kontinentet) og 2500 MW som bruker mer ved lave (0,35–0,65 ×), fordelt etter forbruket.
+  Med i både timeoppgjøret og vannverdiene. Kalibrert mot NVE, se
+  [sammenligning_nve_statnett.md](sammenligning_nve_statnett.md#kalibrering-fleksibelt-forbruk).
+- **Kjernekraft som valg** (`utbygging.bygg(kjernekraft=...)`): full effekt utenom sommeren, 60 % i juni–august
+  (revisjon), ca. 90 % brukstid, dvs. 10 TWh ≈ 1,3 GW. To steder: Midt-Norge (NO3) og Østlandet (NO1), 10 eller 20
+  TWh. Med nytt nett får kjernekraft samme kabel til utlandet som vind (1400 MW per 10 TWh).
 
 Deretter:
 

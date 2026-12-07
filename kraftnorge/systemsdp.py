@@ -90,6 +90,10 @@ def verdikurver(d, ureg_uke, E_grid, beta, n_lam=300, prisfaktor=1.0):
     W = np.zeros((UKER, len(E_grid)))
     LAM = np.zeros((UKER, len(E_grid)))
     lam = np.concatenate([[PRISTAK], np.linspace(pc.max() + beta * (eks + imp).max(), 0.0, n_lam)])
+    # Fleksibelt forbruk (kraftnorge.fleks): ekstra forbruk for hver λ, likt i alle timer
+    from kraftnorge import fleks
+    fl_mw, fl_pris, fl_tegn = fleks.trinn(d, prisfaktor)
+    fl = fleks.netto_forbruk(lam, fl_mw.sum(axis=0), fl_pris, fl_tegn) if len(fl_pris) else np.zeros(len(lam))
     for w in range(UKER):
         h = _uke(w, n)
         ureg = ureg_uke[w] / (h.stop - h.start)
@@ -97,7 +101,7 @@ def verdikurver(d, ureg_uke, E_grid, beta, n_lam=300, prisfaktor=1.0):
         # Eksport per land og time for hver λ:  (n_lam, timer, land)
         x = x0[h][None] + (pc[h][None] - lam[:, None, None]) / beta
         x = np.clip(x, -imp[h], eks[h]).sum(axis=2)
-        q = np.clip(r[None] + x, 0.0, eff)
+        q = np.clip(r[None] + x + fl[:, None], 0.0, eff)
         E = q.sum(axis=1)  # øker når λ faller
         # W(E) = ∫ λ dE langs kurven; under E(λ = pristak) er kraften verdt pristaket
         Wk = np.concatenate([[0.0], E[0] * PRISTAK + np.concatenate([[0.0], np.cumsum(0.5 * (lam[1:] + lam[:-1]) * np.diff(E))])])

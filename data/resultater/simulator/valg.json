@@ -7,7 +7,9 @@
  "produksjon": [
   "ingen",
   "vind på land i nord",
-  "havvind i sør"
+  "havvind i sør",
+  "kjernekraft i Midt-Norge",
+  "kjernekraft på Østlandet"
  ],
  "industri": [
   "ingen",
@@ -25,6 +27,12 @@
   },
   "havvind i sør": {
    "NO2": 1.0
+  },
+  "kjernekraft i Midt-Norge": {
+   "NO3": 1.0
+  },
+  "kjernekraft på Østlandet": {
+   "NO1": 1.0
   }
  },
  "fordeling industri": {
@@ -76,7 +84,7 @@
   2018,
   2019
  ],
- "kombinasjoner": 150,
+ "kombinasjoner": 270,
  "tilsig Norge TWh": {
   "1991": 118.3,
   "1992": 144.6,

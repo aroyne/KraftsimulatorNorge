@@ -22,7 +22,19 @@ import pandas as pd
 NETT_NORD_SOR = {("NO3", "NO4"): 1000, ("NO1", "NO3"): 1000, ("NO3", "NO5"): 500}
 
 
-def bygg(d, vind=None, forbruk=None, kabler=None):
+# Kjernekraft: full effekt utenom sommeren, revisjon i juni–august. Gir ca. 90 % brukstid (som i Finland og
+# Sverige), dvs. ca. 7,9 TWh/år per GW.
+KJERNE_SOMMER = 0.6  # andel av full effekt i juni–august
+
+
+def kjerneprofil(tid):
+    """Produksjonsprofil for kjernekraft med snitt 1 (ganges med snittproduksjonen i MW)."""
+    p = pd.Series(1.0, index=tid)
+    p[tid.month.isin([6, 7, 8])] = KJERNE_SOMMER
+    return p / p.mean()
+
+
+def bygg(d, vind=None, forbruk=None, kabler=None, kjernekraft=None):
     """Kopi av inndata med utbygging.
 
     vind:    dict område → ny vindkraft (TWh/år). Fordeles over timene med områdets vindprofil i d
@@ -30,6 +42,8 @@ def bygg(d, vind=None, forbruk=None, kabler=None):
     forbruk: dict område → nytt forbruk (TWh/år), flatt over året (industri, hydrogen, datasentre).
              Negativt tall gir mindre forbruk.
     kabler:  dict (fra, til) → ny kapasitet (MW) på en forbindelse som finnes i d.linjer, i begge retninger.
+    kjernekraft: dict område → ny kjernekraft (TWh/år), nesten flat (kjerneprofil). Legges i «annet»
+             (produksjon som ikke styres etter prisen). 1 GW ≈ 7,9 TWh/år.
     """
     ny = copy(d)
     n = len(d.tid)
@@ -42,6 +56,11 @@ def bygg(d, vind=None, forbruk=None, kabler=None):
         ny.forbruk = d.forbruk.copy()
         for o, twh in forbruk.items():
             ny.forbruk[o] = d.forbruk[o] + twh * 1e6 / n
+    if kjernekraft:
+        ny.annet = d.annet.copy()
+        profil = kjerneprofil(d.tid)
+        for o, twh in kjernekraft.items():
+            ny.annet[o] = d.annet[o] + profil * twh * 1e6 / n
     if kabler:
         ny.linjer = d.linjer.copy()
         ny.kap_fram_t = None if d.kap_fram_t is None else d.kap_fram_t.copy()
@@ -55,10 +74,11 @@ def bygg(d, vind=None, forbruk=None, kabler=None):
             for t in (ny.kap_fram_t, ny.kap_tilbake_t):
                 if t is not None:
                     t[k] = t[k] + mw
-    ny.info = {**d.info, "utbygging": {"vind": vind, "forbruk": forbruk, "kabler": kabler}}
+    ny.info = {**d.info, "utbygging": {"vind": vind, "forbruk": forbruk, "kabler": kabler,
+                                       "kjernekraft": kjernekraft}}
     return ny
 
 
-def balanse(vind=None, forbruk=None):
-    """Netto ny energi (TWh/år): ny vind − nytt forbruk."""
-    return sum((vind or {}).values()) - sum((forbruk or {}).values())
+def balanse(vind=None, forbruk=None, kjernekraft=None):
+    """Netto ny energi (TWh/år): ny vind og kjernekraft − nytt forbruk."""
+    return sum((vind or {}).values()) + sum((kjernekraft or {}).values()) - sum((forbruk or {}).values())

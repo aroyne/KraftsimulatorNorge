@@ -195,7 +195,9 @@ app_ui = ui.page_sidebar(
         ui.tags.hr(),
         ui.input_radio_buttons("produksjon", "Ny kraftproduksjon i Norge",
                                {"ingen": "Ingen", "vind på land i nord": "Vindkraft på land i Midt- og Nord-Norge",
-                                "havvind i sør": "Havvind i Sør-Norge"}),
+                                "havvind i sør": "Havvind i Sør-Norge",
+                                "kjernekraft i Midt-Norge": "Kjernekraft i Midt-Norge",
+                                "kjernekraft på Østlandet": "Kjernekraft på Østlandet"}),
         ui.input_radio_buttons("produksjon_twh", None, {"10": "10 TWh/år", "20": "20 TWh/år"}, inline=True),
         ui.input_radio_buttons("industri", "Ny industri i Norge",
                                {"ingen": "Ingen", "i nord": "I Midt- og Nord-Norge", "i sør": "I Øst- og Sør-Norge"}),
@@ -337,7 +339,17 @@ def server(input, output, session):
             tekst.append("Prisene i Europa er lave. Da blir prisene i Norge også lave.")
         else:
             tekst.append("Prisene i Norge følger prisene i Europa, men ligger lavere fordi vi har mye vannkraft.")
-        if prod != "ingen":
+        if prod.startswith("kjernekraft"):
+            sted = prod.removeprefix("kjernekraft ")
+            gw = pt / 7.9  # ca. 90 % brukstid
+            tekst.append(f"{pt} TWh kjernekraft {sted} er ca. {f'{gw:.1f}'.replace('.', ',')} GW (en stor reaktor er ca. 1–1,6 GW, en liten "
+                         "modulær reaktor ca. 0,3 GW). Den produserer jevnt hele året, unntatt revisjon om sommeren, også når det er "
+                         "lite vind og lite vann. "
+                         + ("Med nytt nett og en ny kabel til utlandet kan overskuddet selges til Europa, og prisen "
+                            "faller lite." if nett == "ja" else
+                            "Overskuddet må selges, men kablene til utlandet og nettet mellom nord og sør er fulle i "
+                            "mange timer. Da faller prisen, mest der kraften produseres."))
+        elif prod != "ingen":
             sted = "i Midt- og Nord-Norge" if "nord" in prod else "i Sør-Norge"
             if nett == "ja":
                 tekst.append(f"{pt} TWh ny vindkraft {sted} gir mer kraft enn vi bruker. Med nytt nett og en ny kabel "

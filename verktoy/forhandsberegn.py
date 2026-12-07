@@ -34,8 +34,10 @@ TEST = "--test" in sys.argv
 
 SCENARIOER = ["normal", "krise", "lav"]
 MENGDER = [10, 20]  # TWh/år
-# Ny produksjon: type og plassering → fordeling på områdene (vind med områdets vindprofil, se utbygging.bygg)
-PRODUKSJON = {"vind på land i nord": {"NO3": 0.5, "NO4": 0.5}, "havvind i sør": {"NO2": 1.0}}
+# Ny produksjon: type og plassering → fordeling på områdene (vind med områdets vindprofil, kjernekraft nesten flat
+# med revisjon om sommeren, se utbygging.bygg). 10 TWh kjernekraft ≈ 1,3 GW, 20 TWh ≈ 2,5 GW.
+PRODUKSJON = {"vind på land i nord": {"NO3": 0.5, "NO4": 0.5}, "havvind i sør": {"NO2": 1.0},
+              "kjernekraft i Midt-Norge": {"NO3": 1.0}, "kjernekraft på Østlandet": {"NO1": 1.0}}
 # Ny industri: flatt forbruk over året
 INDUSTRI = {"i nord": {"NO3": 0.5, "NO4": 0.5}, "i sør": {"NO1": 0.5, "NO2": 0.5}}
 # Nytt nett samtidig: sterkere nett nord–sør, og for ny kraftproduksjon en ny utenlandskabel (1400 MW per 10 TWh, som
@@ -60,12 +62,16 @@ def kombinasjoner():
 
 
 def navn(s, pt, pm, it, im, nett=False):
-    kort = lambda t: t.replace("vind på land i ", "land").replace("havvind i ", "hav").replace("i ", "").replace("ø", "o")
+    kort = lambda t: (t.replace("vind på land i ", "land").replace("havvind i ", "hav")
+                      .replace("kjernekraft i Midt-Norge", "kjernemidt").replace("kjernekraft på Østlandet", "kjerneost")
+                      .replace("i ", "").replace("ø", "o"))
     return f"{s}_prod-{kort(pt)}{pm or ''}_ind-{kort(it)}{im or ''}{'_nett' if nett else ''}"
 
 
 def utbygg(pt, pm, it, im, nett=False):
-    u = {"vind": {o: pm * a for o, a in PRODUKSJON[pt].items()} if pm else None,
+    ny = {o: pm * a for o, a in PRODUKSJON[pt].items()} if pm else None
+    kjerne = pt.startswith("kjernekraft")
+    u = {"vind": None if kjerne else ny, "kjernekraft": ny if kjerne else None,
          "forbruk": {o: im * a for o, a in INDUSTRI[it].items()} if im else None}
     if nett:
         u["kabler"] = dict(utbygging.NETT_NORD_SOR)

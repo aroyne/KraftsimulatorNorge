@@ -71,6 +71,7 @@ class Resultat:
     flomtap: pd.DataFrame  # MW
     avkortet: pd.DataFrame  # MW (vind/uregulert/annet som ikke ble brukt)
     nabopris: pd.DataFrame  # EUR/MWh i nabolandene etter Norges handel
+    fleks: pd.DataFrame = None  # MW ekstra forbruk fra fleksibelt forbruk (negativt = redusert), se kraftnorge.fleks
 
 
 def referansepris(d, uker=HORISONT_UKER):
@@ -174,7 +175,12 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     ZB = Z * B
     i_reg, i_ureg, i_fast, i_udekket, i_flyt = 0, ZB, ZB + Z, ZB + 2 * Z, ZB + 3 * Z
     i_seg = ZB + 3 * Z + nl
-    nv = i_seg + N * K
+    # Fleksibelt forbruk (kraftnorge.fleks): Z·T variabler til slutt, ned-trinn som produksjon, opp-trinn som forbruk
+    from kraftnorge import fleks as _fleks
+    fl_mw, fl_pris, fl_tegn = _fleks.trinn(d)
+    T_fl = len(fl_pris)
+    i_fl = i_seg + N * K
+    nv = i_fl + Z * T_fl
 
     # Likninger: kraftbalanse per område (Z) og per naboland (N):
     #   område: produksjon + udekket + inn − ut = forbruk
@@ -196,6 +202,8 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     midt = x_min[:, None] + bredde[:, None] * (np.arange(K)[None, :] + 0.5)  # N × K
     for j in range(N):
         A_eq[Z + j, i_seg + j * K:i_seg + (j + 1) * K] = -1.0
+    for z in range(Z):
+        A_eq[z, i_fl + z * T_fl:i_fl + (z + 1) * T_fl] = fl_tegn
     # Turbinkapasitet: reg + ureg ≤ effekt
     A_ub = np.zeros((Z, nv))
     for z in range(Z):
@@ -207,11 +215,14 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     hoy = np.zeros(nv)
     from kraftnorge.inndata import linjekapasitet
     kap_fram_t, kap_tilbake_t = linjekapasitet(d)  # time for time (FRAM eller NTC)
-    hoy[i_seg:] = np.repeat(bredde, K)
+    hoy[i_seg:i_fl] = np.repeat(bredde, K)
     c = np.zeros(nv)
     c[i_ureg:i_ureg + Z] = -0.02  # bruk uregulert vann før det renner over
     c[i_fast:i_fast + Z] = -0.01
     c[i_udekket:i_udekket + Z] = PRISTAK
+    if T_fl:
+        hoy[i_fl:] = fl_mw.ravel()
+        c[i_fl:] = np.tile(fl_tegn * fl_pris, Z)  # ned koster trinnets pris; opp betaler trinnets pris
 
     if pref is None:
         p0 = referansepris(d)
@@ -259,6 +270,7 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     ut = {k: np.zeros((n, Z)) for k in ["pris", "reg", "ureg", "fast", "udekket", "fylling", "vv", "flom", "avk"]}
     ut_flyt = np.zeros((n, nl))
     ut_nabo = np.zeros((n, N))
+    ut_fleks = np.zeros((n, Z))
     for t in range(n):
         M = M + treg[t]
         flom = np.maximum(M - Mmaks, 0.0)
@@ -287,7 +299,7 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
 
         c[i_reg:i_reg + ZB] = (vv[:, None] * budfaktor[None, :]).ravel()
         # Eksport til et naboland gir inntekt lik nabolandets pris, som faller med økende eksport
-        c[i_seg:] = -(ph[t][:, None] - beta * (midt - xh[t][:, None])).ravel()
+        c[i_seg:i_fl] = -(ph[t][:, None] - beta * (midt - xh[t][:, None])).ravel()
         hoy[i_reg:i_reg + ZB] = np.repeat(np.minimum(d.effekt[d.omraader].values, M) / B, B)
         if laast is not None:
             for o, q in laast.items():  # byr inn til −50 EUR/MWh: produseres hvis kraften kan brukes
@@ -316,14 +328,16 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
         ut["flom"][t] = flom + (tureg[t] - x[i_ureg:i_ureg + Z])
         ut["avk"][t] = fast[t] - x[i_fast:i_fast + Z]
         ut_flyt[t] = x[i_flyt:i_seg]
-        eks = x_min + x[i_seg:].reshape(N, K).sum(axis=1)
+        eks = x_min + x[i_seg:i_fl].reshape(N, K).sum(axis=1)
         ut_nabo[t] = ph[t] - beta * (eks - xh[t])
+        if T_fl:
+            ut_fleks[t] = -(x[i_fl:].reshape(Z, T_fl) * fl_tegn[None, :]).sum(axis=1)
 
     df = lambda a: pd.DataFrame(a, index=d.tid, columns=d.omraader)  # noqa: E731
     navn = [f"{r['fra']}→{r['til']}" for _, r in L.iterrows()]
     return Resultat(df(ut["pris"]), df(ut["reg"]), df(ut["ureg"]), df(ut["fast"]), df(ut["udekket"]),
                     df(ut["fylling"]), df(ut["vv"]), pd.DataFrame(ut_flyt, index=d.tid, columns=navn),
-                    df(ut["flom"]), df(ut["avk"]), pd.DataFrame(ut_nabo, index=d.tid, columns=nabo))
+                    df(ut["flom"]), df(ut["avk"]), pd.DataFrame(ut_nabo, index=d.tid, columns=nabo), df(ut_fleks))
 
 
 def simuler_sdp(d, beta=BETA, iterasjoner=1, demping=0.5, start=None, logg=False, minfylling=0.1, prisrespons=True,
