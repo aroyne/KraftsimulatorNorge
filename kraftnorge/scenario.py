@@ -79,15 +79,33 @@ def profil(d, profilaar):
     return p / p.groupby(mnd).transform("mean") * grunn.groupby(mnd).transform("mean")
 
 
+# Hva Europa bygger (valg i simulatoren): svingningene i nabolandenes priser innenfor hver uke ganges med faktoren,
+# med samme ukesnitt. Mer sol og vind gir større svingninger, mer jevn produksjon (kjernekraft, gass) mindre.
+# Gjelder både året og forventningen til årene etter. Settes med d.info["europa"]. Se
+# notater/vannverdier_oppsummering.md (punkt 5).
+EUROPA = {"som i dag": 1.0, "mer sol og vind": 2.0, "mer jevn produksjon": 0.5}
+NEDRE_PRIS = -50.0  # EUR/MWh: laveste pris etter skaleringen
+
+
+def svingning(p, k):
+    """Svingningene i prisene p (DataFrame, timer) innenfor hver uke × k, med samme ukesnitt (før nedre grense)."""
+    if k == 1.0:
+        return p
+    uke = p.groupby(np.arange(len(p)) // 168).transform("mean")
+    return (uke + k * (p - uke)).clip(lower=NEDRE_PRIS)
+
+
 def anvend(d, navn, profilaar=None):
-    """Kopi av inndata med nabolandenes priser skalert til scenarioets prisnivå. Returnerer (inndata, neste_aar)."""
+    """Kopi av inndata med nabolandenes priser skalert til scenarioets prisnivå, og svingningene etter hva Europa
+    bygger (d.info["europa"], standard «som i dag»). Returnerer (inndata, neste_aar)."""
     s = SCENARIOER[navn]
     profilaar = profilaar or (s["profilaar"] if PROFIL_PER_SCENARIO else d.tid[0].year)
     p = profil(d, profilaar)
     ny = copy(d)
-    ny.nabopriser = p * (s["prisnivaa"] / prisnivaa(d, p))
+    europa = d.info.get("europa", "som i dag")
+    ny.nabopriser = svingning(p * (s["prisnivaa"] / prisnivaa(d, p)), EUROPA[europa])
     ny.info = {**d.info, "scenario": navn, "prisnivaa": s["prisnivaa"], "neste_aar": s["neste_aar"],
-               "profilaar": profilaar}
+               "profilaar": profilaar, "europa": europa}
     return ny, s["neste_aar"]
 
 
@@ -126,8 +144,8 @@ def nokkeltall(d, r):
 _ARBEID = {}
 
 
-def _start(ds, tab, beta, vaer, detaljer=False):
-    _ARBEID.update(ds=ds, tab=tab, beta=beta, vaer=vaer, detaljer=detaljer)
+def _start(ds, tab, beta, vaer, detaljer=False, forsyning=False):
+    _ARBEID.update(ds=ds, tab=tab, beta=beta, vaer=vaer, detaljer=detaljer, forsyning=forsyning)
 
 
 def ukeserier(d, r):
@@ -174,6 +192,9 @@ def _simuler_vaeraar(aar, startfylling="normal"):
     rad, no = nokkeltall(dv, r)
     M = dv.magasin[OMRAADER]
     rad["Fylling Norge 1. jan (%)"] = 100 * float((dv.fylling0[OMRAADER] * M).sum() / M.sum())
+    if _ARBEID.get("forsyning"):
+        from kraftnorge import forsyning
+        rad.update(forsyning.nokkeltall(dv, r))
     if _ARBEID.get("detaljer"):
         _ARBEID["serier"] = ukeserier(dv, r)
     return rad, no.resample("W").mean(), r.fylling[dv.omraader].iloc[-1]
@@ -252,7 +273,7 @@ def kjor_rekke(d, navn, aar=None, beta=0.02, vind=True, forbruk=True, kontinent=
 
 
 def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbruk=True, kontinent=True,
-                 sdp_vaer="kontinent", forventet=None, detaljer=False, logg=False):
+                 sdp_vaer="kontinent", forventet=None, detaljer=False, logg=False, forsyning=False):
     """Ett scenario over mange værår (tilsig, og som standard vind og forbruk, fra FRAM; normal startfylling).
     kontinent=True: nabolandenes priser følger også været (kraftnorge/kontinent.py; krever vind).
     sdp_vaer: «kontinent» (standard) eller «alt»: hvert tilsigsscenario i SDP-en har også kontinentpriser (og vind og
@@ -260,6 +281,7 @@ def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbru
     vannverdier). Brukes bare når kontinent=True.
     forventet: utbygging som ventes i årene etter (se kjor).
     detaljer=True: returnerer også ukeserier (se ukeserier) per værår som tredje element (dict værår → DataFrame).
+    forsyning=True: nøkkeltallene får også forsyningssikkerhet i de verste timene (kraftnorge.forsyning).
     Vannverdiene regnes én gang. aar: standard 1991–2019 (vind mangler for 2020), 1991–2020 med bare tilsig.
     Returnerer (tabell med nøkkeltall per værår, ukespris i Norge per værår)."""
     aar = aar or range(1991, 2020 if vind else 2021)
@@ -267,7 +289,7 @@ def kjor_vaeraar(d, navn, aar=None, beta=0.02, arbeidere=None, vind=True, forbru
     arbeidere = arbeidere or max(1, (os.cpu_count() or 2) - 1)
     rader, uker = {}, {}
     serier = {}
-    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, vaer, detaljer)) as ex:
+    with ProcessPoolExecutor(arbeidere, initializer=_start, initargs=(ds, tab, beta, vaer, detaljer, forsyning)) as ex:
         for a, rad, uke, ser in ex.map(_ett_vaeraar, list(aar)):
             rader[a], uker[a], serier[a] = rad, uke, ser
             if logg:

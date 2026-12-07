@@ -38,6 +38,7 @@ der faktoren exp(…) holdes mellom 1/5 og 5 (sonemodell.MAKS_JUSTERING_SYSTEM).
 import numpy as np
 import pandas as pd
 
+from kraftnorge.utbygging import opprustingsfaktor
 from kraftnorge.vannverdi import UKER, klasser, minstefylling, tilsigsscenarier
 
 PRISTAK = 4000.0
@@ -131,7 +132,7 @@ def beregn(d, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, neste_aar=1.0, minfyll
         neste_aar = float(p.iloc[-8 * 168:].mean() / p.iloc[:8 * 168].mean())
     scen = tilsigsscenarier()
     scenaar = list(range(1991, 2021))  # samme år som tilsigsscenarier()
-    reg = sum(scen[o]["reg"] for o in O)  # (år × 52), MWh
+    reg = sum(scen[o]["reg"] * opprustingsfaktor(d.info, o) for o in O)  # (år × 52), MWh
     ureg = sum(scen[o]["ureg"] for o in O)
     Y = reg.shape[0]
     Smaks = float(d.magasin[O].sum())
@@ -333,7 +334,7 @@ def beregn2(d, regioner=None, beta=0.02, n_S=21, n_E=21, n_tau=31, n_K=3, sykler
     scen = tilsigsscenarier()
     n = len(d.tid)
     c_ns, c_sn = overforing(d, *omr)
-    tilsig = [sum(scen[o]["reg"] for o in R) for R in omr]  # (år × 52) per region
+    tilsig = [sum(scen[o]["reg"] * opprustingsfaktor(d.info, o) for o in R) for R in omr]  # (år × 52) per region
     ureg = [sum(scen[o]["ureg"] for o in R) for R in omr]
     Y = tilsig[0].shape[0]
     Smaks = [float(d.magasin[R].sum()) for R in omr]
@@ -439,7 +440,7 @@ def beregn_sor(d, ref, beta=0.02, n_S=61, n_E=61, n_K=3, sykler=4, nord=None, lo
     imp = np.column_stack([imp, c_ns])
 
     scen = tilsigsscenarier()
-    reg = sum(scen[o]["reg"] for o in sor)
+    reg = sum(scen[o]["reg"] * opprustingsfaktor(d.info, o) for o in sor)
     ureg = sum(scen[o]["ureg"] for o in sor)
     Y = reg.shape[0]
     Smaks = float(d.magasin[sor].sum())

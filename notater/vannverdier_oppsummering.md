@@ -89,6 +89,24 @@ på områdene etter om de er fullere eller tommere enn systemet.
   døgn til døgn, 197 med 2023-prisene, 183–194 med værårspriser ([scenarioer.md](scenarioer.md)).
 - Mer vind og sol på kontinentet gir derfor lavere vannverdier i Norge. Formen innenfor døgnet betyr mindre:
   prisprofil per scenario flytter snittprisen 1–3 %.
+- **Sol og vind eller jevn produksjon i Europa** (test 7. desember 2026, 2023-været, normal, fleksibelt forbruk): med
+  samme snittpris på kontinentet (80 EUR/MWh) og svingningene innenfor uka ganget med en faktor ble prisen i Norge:
+
+  | Svingning i Europa | Norge (EUR/MWh) | Nettoeksport (TWh) |
+  |---|---|---|
+  | × 0,5 (mer jevn produksjon: kjernekraft, gass) | 63,4 | 20,1 |
+  | × 1 (som i dag) | 58,4 | 17,3 |
+  | × 1,5 | 54,6 | 14,7 |
+  | × 2 (mye mer sol og vind) | 51,0 | 12,8 |
+  | × 0,5 bare ventet (i år som i dag) | 60,8 | 16,5 |
+  | × 2 bare ventet (i år som i dag) | 55,1 | 18,3 |
+
+  Mer sol og vind i Europa gir lavere pris i Norge, selv med samme snittpris der. Norge importerer i de billige
+  timene og sparer vannet, men kablene er fulle i de dyre timene, så det er de billige timene som bestemmer hva ekstra
+  vann er verdt. Forventningen alene gir omtrent halvparten av virkningen. Prisen i Norge svinger nesten like lite fra
+  time til time i alle tilfellene: det er vannverdien som flyttes. Testen endrer bare svingningene innenfor uka, ikke
+  sesongen (mer sol: billigere sommer) eller snittprisen, og ser bort fra at batterier og annen fleksibilitet i Europa
+  vil dempe svingningene igjen.
 
 ## 6. Fra systemets vannverdi til hvert område
 

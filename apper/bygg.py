@@ -44,13 +44,13 @@ def pakk(tmp):
     (mappe / "requirements.txt").write_text("pandas\n")
     shutil.copy(ROT / "LICENSE", mappe / "LICENSE")  # MIT-lisensen følger koden
     (mappe / "data").mkdir()
-    for navn in ["valg.json", "KILDER.txt"]:
+    for navn in ["valg.json", "KILDER.txt", "forsyning.csv"]:
         if (RESULTATER / navn).exists():
             shutil.copy(RESULTATER / navn, mappe / "data" / navn)
     # Slanke data: bare kolonnene appen bruker, med kombinasjonene nummerert (app.slank)
     app = runpy.run_path(str(ROT / "apper" / "simulator" / "app.py"))
     app["AAR"].to_csv(mappe / "data" / "aar.csv", index=False, float_format="%.1f")
-    app["UKER"].to_csv(mappe / "data" / "uker.csv.gz", index=False, float_format="%.0f")  # hele EUR/MWh holder i ukesfigurene
+    app["til_npz"](app["UKER"], mappe / "data" / "uker.npz")  # hele EUR/MWh holder i ukesfigurene; binært, raskt å lese
     return mappe
 
 

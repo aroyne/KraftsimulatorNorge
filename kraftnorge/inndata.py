@@ -539,6 +539,10 @@ def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True):
     O = list(d.omraader)
     ny.tilsig_reg = pd.DataFrame({o: dag[f"{o}_regulerbart"].values[i] * 1000 / 24 for o in O}, index=d.tid)
     ny.tilsig_ureg = pd.DataFrame({o: dag[f"{o}_uregulert"].values[i] * 1000 / 24 for o in O}, index=d.tid)
+    oppr = (d.info or {}).get("opprusting") if isinstance(d.info, dict) else None
+    if oppr:  # opprusting og utvidelse (utbygging.bygg): mer regulert tilsig
+        for o, f in oppr.items():
+            ny.tilsig_reg[o] = ny.tilsig_reg[o] * f
     if vind:
         prof = _vaerprofil("db10_wind/Wind.Generators.profiles.h5", [f"{o}_wind_onshore_stock_profile" for o in O],
                            aar, d.tid)
@@ -547,7 +551,22 @@ def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True):
         avvik = _vaeravvik("db50_demand/Demand.Consumers.profiles.weatheryears.h5",
                            [f"{o}_consumption_profile" for o in O], aar, d.tid)
         faktor = 1.0 + TEMPERATURFOLSOMHET * (avvik.values - 1.0)
-        ny.forbruk = pd.DataFrame(d.forbruk[O].values * faktor, index=d.tid, columns=O)
+        temp = (d.info or {}).get("temperatur") if isinstance(d.info, dict) else None
+        grunn = d.forbruk[O].copy()
+        if temp is not None:  # elbiler og bedre bygg (utbygging.bygg): tas ut og regnes på nytt med værårets temperatur
+            grunn[temp["tillegg"].columns] = grunn[temp["tillegg"].columns] - temp["tillegg"].values
+        ny.forbruk = pd.DataFrame(grunn.values * faktor, index=d.tid, columns=O)
+        if temp is not None:
+            from kraftnorge.utbygging import temperaturtillegg
+            t = temperaturtillegg(ny.forbruk, temp["spes"])
+            ny.forbruk[t.columns] = ny.forbruk[t.columns] + t
+    sol = (d.info or {}).get("sol") if isinstance(d.info, dict) else None
+    if sol:  # ny solkraft (utbygging.bygg): normalårets profil byttes med værårets
+        from kraftnorge.utbygging import solprofil, solprofil_vaeraar
+        ny.annet = d.annet.copy()
+        n = len(d.tid)
+        for o, twh in sol.items():
+            ny.annet[o] = ny.annet[o] + (solprofil_vaeraar(d.tid, o, aar) - solprofil(d.tid, o)) * twh * 1e6 / n
     if isinstance(startfylling, pd.Series):  # f.eks. fyllingen ved slutten av forrige værår
         ny.fylling0 = startfylling[d.omraader].astype(float).copy()
     elif startfylling == "normal":

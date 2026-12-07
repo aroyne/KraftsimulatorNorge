@@ -6,6 +6,13 @@ Bygger på erfaringene fra [KraftsystemSimulator](../KraftsystemSimulator) (Ener
 
 > Forstudie, påbegynt desember 2026.
 
+**Simulatoren:** <https://aroyne.github.io/KraftsimulatorNorge/>. Brukeren velger prisnivå og hva Europa bygger (som i
+dag, mer sol og vind, mer jevn produksjon), ny kraftproduksjon (vind på land i nord, havvind i sør, kjernekraft i
+Midt-Norge eller på Østlandet, med eller uten fjernvarme, solceller på tak), nytt forbruk (industri eller datasentre,
+med eller uten spillvarme), 1–20 TWh, flere elbiler og bedre bygg, mer av vannkraften (opprusting, større turbiner),
+pumpekraft og batterier, og nett nord–sør og ny kabel til utlandet. Appen viser prisen og hvor trangt det blir i de
+verste timene. Resultatene er forhåndsberegnet over 29 værår.
+
 ## Innhold
 
 | Mappe | Innhold |
@@ -25,7 +32,12 @@ Bygger på erfaringene fra [KraftsystemSimulator](../KraftsystemSimulator) (Ener
 - **[Slik virker modellen (flytskjema)](notater/modell_flytskjema.md)**: datagrunnlag, vannverdier og markedsoppgjøret time for time
 - **[Vannverdier: hva vi har lært](notater/vannverdier_oppsummering.md)**: hva SDP er, og hvilke mekanismer som bestemmer vannverdiene og prisen i Norge
 - [Simulatoren: plan for formidlingsverktøyet](notater/simulator_plan.md): forhåndsberegnet rutenett og nettapp (utkast)
-- [Sammenligning med NVE og Statnett](notater/sammenligning_nve_statnett.md): utslagene per TWh mot NVE, Statnett og Offshore Norge
+- [Sammenligning med NVE og Statnett](notater/sammenligning_nve_statnett.md): utslagene per TWh mot NVE, Statnett og Offshore Norge (og kalibreringen av fleksibelt forbruk)
+- [Størrelser, flere valg og spillvarme](notater/storrelser_og_spillvarme.md): hva valgene tilsvarer, interpolasjon, fjernvarme og spillvarme
+- [Elektrifisering og bedre bygg](notater/elektrifisering.md): elbiler og bygg; årsprisen følger mengden, toppen følger når strømmen brukes
+- [Sol, mer vannkraft og lagring](notater/sol_vannkraft_lagring.md): solceller på tak (potensial og virkning), opprusting, større turbiner, pumpekraft og batterier; lagring endrer årsprisen lite i Norge
+- [Forsyningssikkerhet i de verste timene](notater/forsyningssikkerhet.md): knapphet viser seg som pris og lav fylling, ikke som for lite effekt
+- [Kontroll av tilnærmingene i simulatoren](notater/kontroll_tilnaerming.md): interpolasjon og sammenlegging mot nøyaktige kjøringer
 - [FRAM-datasettet (NVE)](notater/fram_datasett.md): åpent datasett for Nord-Europa, CC BY 4.0
 - [ODIN (KTH)](notater/odin.md): åpen nordisk dispatchmodell i Python
 - [Vannkraft per prisområde](notater/vannkraft_per_omraade.md): FRAM samlet og sammenlignet med NVE
@@ -62,6 +74,9 @@ python verktoy/scenarioer.py            # standardscenarioene krise, normal, lav
 python verktoy/scenarioer.py --vaeraar  # over værårene 1991–2019 (--rekke: etter hverandre)
 python verktoy/utbygging.py             # utbygging i Norge, på plass eller ventet (--vaeraar)
 python verktoy/forhandsberegn.py        # rutenett av valg over værårene til simulatoren → data/resultater/simulator/
+python verktoy/regn_liste.py sol        # egne lister ved siden av (nord, sol, mer); samles med forhandsberegn.py --samle
+python verktoy/regn_forsyning.py        # de verste timene, ett valg om gangen → data/resultater/simulator/forsyning.csv
+python verktoy/kontroller_tilnaerming.py  # kontroll av appens tilnærminger (--sammenlign) → data/privat/
 ```
 
 Simulatoren (nettappen) trenger shiny og shinylive, f.eks. energia-miljøet fra KraftsystemSimulator:

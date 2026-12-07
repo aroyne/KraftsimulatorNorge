@@ -201,15 +201,40 @@ Gjort 6.–7. desember (rutenettet kjørt på nytt, 270 kombinasjoner):
   (revisjon), ca. 90 % brukstid, dvs. 10 TWh ≈ 1,3 GW. To steder: Midt-Norge (NO3) og Østlandet (NO1), 10 eller 20
   TWh. Med nytt nett får kjernekraft samme kabel til utlandet som vind (1400 MW per 10 TWh).
 
+- **Størrelser og spillvarme** (vurdert 7. desember, se [storrelser_og_spillvarme.md](storrelser_og_spillvarme.md)):
+  appen viser hva valget tilsvarer (Fosen, Sørlige Nordsjø II, SMR, Melkøya, datasentre). Mindre mengder kan
+  interpoleres; spillvarme fra datasentre og kjernekraft er foreslått som valg.
+
+- **Nye valg 7. desember** (rutenettet utvidet til 714 kombinasjoner):
+  - mengder 1, 2, 5, 10, 15 og 20 TWh (interpolert fra 0, 10 og 20);
+  - datasentre (flatt forbruk) med spillvarme, og kjernekraft med fjernvarme (20 % av energien blir spart strøm,
+    høyst 2 TWh; spillvarmen er regnet alene og lagt til);
+  - nett nord–sør og ny kabel til utlandet hver for seg;
+  - hva Europa bygger: som i dag, mye mer sol og vind (svingningene innenfor uka × 2) eller mer jevn produksjon
+    (× 0,5), med samme ukesnitt (`scenario.EUROPA`). Regnet for én utbygging om gangen med dagens nett eller nett og
+    kabel; for andre valg legger appen til Europa-virkningen av produksjonen og industrien hver for seg. Prisene
+    holdes over −50 EUR/MWh, så snittet blir ca. 2 % høyere med mye sol og vind.
+
+- **Flere valg senere 7. desember** (egne jobber ved siden av rutenettet, `verktoy/regn_liste.py`):
+  - industri i nord + elektrifisering uten nett regnet nøyaktig (24 kjøringer; der virket ikke sammenleggingen,
+    [kontroll_tilnaerming.md](kontroll_tilnaerming.md));
+  - solceller på tak som ny produksjon (10 og 20 TWh, med alt annet: 144 kjøringer);
+  - opprusting, større turbiner, pumpekraft og batterier, regnet alene med alle tre Europa-valgene (144 kjøringer),
+    [sol_vannkraft_lagring.md](sol_vannkraft_lagring.md);
+  - de verste timene (forsyningssikkerhet) for ett valg om gangen (162 kjøringer),
+    [forsyningssikkerhet.md](forsyningssikkerhet.md).
+
 Deretter:
 
-1. **Elektrifisering og boligstandarder** krever forbruksprofiler, ikke bare flatt forbruk: elbillading (kveld og
+1. ~~**Elektrifisering og boligstandarder**~~ første versjon 7. desember: flere elbiler og bedre bygg, se
+   [elektrifisering.md](elektrifisering.md), med temperatur i elbiler og varmepumper. Gjenstår: tungtransport, lokalt nett.
+   Opprinnelig: **Elektrifisering og boligstandarder** krever forbruksprofiler, ikke bare flatt forbruk: elbillading (kveld og
    natt), oppvarming (følger temperaturen, størst på kalde vinterdager) og bedre boliger (mindre oppvarming).
    Temperaturfølsomheten finnes allerede per værår (`inndata.vaeraar`); Energia har sektormodeller som kan gjenbrukes.
 2. **Rutenettet vokser raskt** (hvert nytt valg ganger antall kombinasjoner). Med flere typer, områder og
    elektrifisering blir det for stort til å forhåndsberegne alt. Alternativer: en raskere, forenklet modell som kan
    kjøre i appen, eller en enkel responsmodell tilpasset de forhåndsberegnede kjøringene.
-   Andre kandidater: sol, kabel til utlandet, nett nord–sør.
+   Andre kandidater: ~~sol, kabel til utlandet, nett nord–sør~~ (lagt inn).
 3. **Tørre år på rad:** skal appen vise værårene etter hverandre (`kjor_rekke`), eller bare hvert år for seg?
 4. ~~**Hvor skal den ligge?**~~ GitHub Pages, som Energia: bygges og publiseres ved push til `main`
    (`.github/workflows/pages.yml`).

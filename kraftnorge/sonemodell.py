@@ -72,6 +72,8 @@ class Resultat:
     avkortet: pd.DataFrame  # MW (vind/uregulert/annet som ikke ble brukt)
     nabopris: pd.DataFrame  # EUR/MWh i nabolandene etter Norges handel
     fleks: pd.DataFrame = None  # MW ekstra forbruk fra fleksibelt forbruk (negativt = redusert), se kraftnorge.fleks
+    lagring: pd.DataFrame = None  # MW netto fra pumpekraft og batterier (positivt = leverer), se utbygging.bygg
+    batteri: pd.DataFrame = None  # MWh lagret i batteriene ved slutten av timen
 
 
 def referansepris(d, uker=HORISONT_UKER):
@@ -180,7 +182,21 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     fl_mw, fl_pris, fl_tegn = _fleks.trinn(d)
     T_fl = len(fl_pris)
     i_fl = i_seg + N * K
-    nv = i_fl + Z * T_fl
+    i_lag = i_fl + Z * T_fl
+    # Lagring (utbygging.bygg(pumpe=..., batteri=...)): 3·Z variabler til slutt (pumpe, lade, utlade), bare når den
+    # finnes. Pumpekraft legger η × pumpet energi i magasinet og verdsettes med vannverdien; batteriene med snittprisen
+    # i området det siste døgnet (justert for hvor fulle de er). Vannverdiene (systemsdp) tar ikke hensyn til lagringen.
+    lag = (d.info or {}).get("lagring") if isinstance(d.info, dict) else None
+    lag = lag or {}
+    med_lag = bool(lag.get("pumpe") or lag.get("batteri"))
+    if med_lag:
+        from kraftnorge import utbygging as _ub
+        P_pumpe = np.array([float(lag.get("pumpe", {}).get(o, 0.0)) for o in d.omraader])
+        P_bat = np.array([float(lag.get("batteri", {}).get(o, 0.0)) for o in d.omraader])
+        E_bat = P_bat * _ub.BATTERI_TIMER
+        eta_p, rot_b = _ub.PUMPE_VIRKNING, np.sqrt(_ub.BATTERI_VIRKNING)
+        i_pu, i_la, i_ul = i_lag, i_lag + Z, i_lag + 2 * Z
+    nv = i_lag + (3 * Z if med_lag else 0)
 
     # Likninger: kraftbalanse per område (Z) og per naboland (N):
     #   område: produksjon + udekket + inn − ut = forbruk
@@ -204,6 +220,10 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
         A_eq[Z + j, i_seg + j * K:i_seg + (j + 1) * K] = -1.0
     for z in range(Z):
         A_eq[z, i_fl + z * T_fl:i_fl + (z + 1) * T_fl] = fl_tegn
+    if med_lag:
+        for z in range(Z):
+            A_eq[z, i_pu + z] = A_eq[z, i_la + z] = -1.0
+            A_eq[z, i_ul + z] = 1.0
     # Turbinkapasitet: reg + ureg ≤ effekt
     A_ub = np.zeros((Z, nv))
     for z in range(Z):
@@ -221,8 +241,8 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     c[i_fast:i_fast + Z] = -0.01
     c[i_udekket:i_udekket + Z] = PRISTAK
     if T_fl:
-        hoy[i_fl:] = fl_mw.ravel()
-        c[i_fl:] = np.tile(fl_tegn * fl_pris, Z)  # ned koster trinnets pris; opp betaler trinnets pris
+        hoy[i_fl:i_lag] = fl_mw.ravel()
+        c[i_fl:i_lag] = np.tile(fl_tegn * fl_pris, Z)  # ned koster trinnets pris; opp betaler trinnets pris
 
     if pref is None:
         p0 = referansepris(d)
@@ -271,6 +291,11 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
     ut_flyt = np.zeros((n, nl))
     ut_nabo = np.zeros((n, N))
     ut_fleks = np.zeros((n, Z))
+    ut_lag = np.zeros((n, Z))
+    ut_bat = np.zeros((n, Z))
+    if med_lag:
+        S_bat = 0.5 * E_bat
+        bud_snitt, bud_min = float(np.mean(budfaktor)), float(np.min(budfaktor))
     for t in range(n):
         M = M + treg[t]
         flom = np.maximum(M - Mmaks, 0.0)
@@ -312,12 +337,32 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
         hoy[i_fast:i_fast + Z] = fast[t]
         hoy[i_udekket:i_udekket + Z] = fb[t]
         b_eq[:Z] = fb[t]
+        if med_lag:
+            # Pumpe: får η × vannverdien for vannet som pumpes opp, høyst til magasinet er fullt. Verdsatt med det
+            # laveste budet i området, så det ikke pumpes mens vannkraft i samme område selger billigere (da ville
+            # det vært bedre å la den vannkraften stå): det pumpes bare når det er overskudd
+            hoy[i_pu:i_pu + Z] = np.minimum(P_pumpe, np.maximum(Mmaks - M, 0.0) / eta_p)
+            c[i_pu:i_pu + Z] = -eta_p * vv * bud_min
+            # Batteri: verdien av lagret energi er snittprisen siste døgn, høyere når batteriet er nesten tomt
+            v24 = ut["pris"][max(0, t - 24):t].mean(axis=0) if t > 0 else vv * bud_snitt
+            fyll_b = np.divide(S_bat, E_bat, out=np.full(Z, 0.5), where=E_bat > 0)
+            v_bat = np.maximum(v24, 1.0) * (1.0 + 0.3 * (0.5 - fyll_b))
+            hoy[i_la:i_la + Z] = np.minimum(P_bat, np.maximum(E_bat - S_bat, 0.0) / rot_b)
+            hoy[i_ul:i_ul + Z] = np.minimum(P_bat, S_bat * rot_b)
+            c[i_la:i_la + Z] = -rot_b * v_bat
+            c[i_ul:i_ul + Z] = v_bat / rot_b
         res = linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=list(zip(lav, hoy)), method="highs")
         if res.status != 0:
             raise RuntimeError(f"LP feilet i time {t}: {res.message}")
         x = res.x
         reg = x[i_reg:i_reg + ZB].reshape(Z, B).sum(axis=1)
         M = M - reg
+        if med_lag:
+            pu, la, ul = x[i_pu:i_pu + Z], x[i_la:i_la + Z], x[i_ul:i_ul + Z]
+            M = M + eta_p * pu
+            S_bat = S_bat + rot_b * la - ul / rot_b
+            ut_lag[t] = ul - la - pu
+            ut_bat[t] = S_bat
         ut["pris"][t] = res.eqlin.marginals[:Z]
         ut["reg"][t] = reg
         ut["ureg"][t] = x[i_ureg:i_ureg + Z]
@@ -331,13 +376,14 @@ def simuler(d, sigma=SIGMA, beta=BETA, vannverdi_min=1.0, pref=None, segmenter=1
         eks = x_min + x[i_seg:i_fl].reshape(N, K).sum(axis=1)
         ut_nabo[t] = ph[t] - beta * (eks - xh[t])
         if T_fl:
-            ut_fleks[t] = -(x[i_fl:].reshape(Z, T_fl) * fl_tegn[None, :]).sum(axis=1)
+            ut_fleks[t] = -(x[i_fl:i_lag].reshape(Z, T_fl) * fl_tegn[None, :]).sum(axis=1)
 
     df = lambda a: pd.DataFrame(a, index=d.tid, columns=d.omraader)  # noqa: E731
     navn = [f"{r['fra']}→{r['til']}" for _, r in L.iterrows()]
     return Resultat(df(ut["pris"]), df(ut["reg"]), df(ut["ureg"]), df(ut["fast"]), df(ut["udekket"]),
                     df(ut["fylling"]), df(ut["vv"]), pd.DataFrame(ut_flyt, index=d.tid, columns=navn),
-                    df(ut["flom"]), df(ut["avk"]), pd.DataFrame(ut_nabo, index=d.tid, columns=nabo), df(ut_fleks))
+                    df(ut["flom"]), df(ut["avk"]), pd.DataFrame(ut_nabo, index=d.tid, columns=nabo), df(ut_fleks),
+                    df(ut_lag) if med_lag else None, df(ut_bat) if med_lag else None)
 
 
 def simuler_sdp(d, beta=BETA, iterasjoner=1, demping=0.5, start=None, logg=False, minfylling=0.1, prisrespons=True,
