@@ -9,16 +9,28 @@
 
 | | | Kilde |
 |---|---|---|
-| Sol i Norge ved utgangen av 2025 | ca. 0,8 GW, 0,3–0,5 TWh/år (0,2 % av produksjonen) | NVE, SSB, pv magazine |
-| Regjeringens mål for sol | 8 TWh i 2030 (NVE venter ca. 6 TWh mindre; realistisk ca. 2 TWh) | NVE, Forskningsrådet |
-| Teknisk potensial på tak | 30 TWh/år (IFE 2023) til 58 TWh/år (Multiconsult: bolig 36, yrkesbygg 22) | NVE, Multiconsult |
+| Sol i Norge ved utgangen av 2025 | 0,88 GW (0,90 GW i mai 2026); 0,35 TWh produsert i 2025 (0,2 % av produksjonen) | NVE (via pv magazine), SSB |
+| Regjeringens mål for sol | 8 TWh i 2030 (ca. 10 GW) | NVE 2024 |
+| NVEs anslag (langsiktig kraftmarkedsanalyse 2023, dagens virkemidler) | 4 TWh i 2030, 9 TWh i 2040 | NVE 2024 |
+| Teknisk potensial på tak | 30 TWh/år (IFE 2023: bolig 18, yrkesbygg 12) til 58 TWh/år (Multiconsult 2022: bolig 36, yrkesbygg 22); med vegger 65 TWh | NVE 2024, IFE, Multiconsult |
+| Andre nedbygde arealer | parkering 4,5 TWh, deponier 2,1 TWh | Multiconsult 2022 (via NVE 2024) |
 | Lønnsomt potensial på bygg | 0,4–6 TWh/år, opp til 15–32 med høye priser og eget forbruk | Multiconsult for Solenergiklyngen |
 | Opprusting og utvidelse | nye løpehjul ca. 1,5 TWh (NVE); 10–20 TWh teknisk (NTNU); 20 prosjekter siden 2000 ga ca. 4 TWh | NVE faktaark 3/2025, Stortinget |
 | Vannkraft, installert | ca. 34 GW | |
 | Pumpekraft i dag | ca. 1,4 GW i ti anlegg; Saurdal 640 MW (2 × 160 MW pumper); Tonstad: søknad om 960 MW (2008) | NTNU, Statkraft |
 
-1 TWh sol ≈ 1,2 GW paneler i Norge (ca. 850 kWh per kW). 20 TWh på tak er ca. 24 GW, eller ca. 1/3–2/3 av det
-tekniske takpotensialet: «storstilt» solkraft på tak.
+1 TWh sol ≈ 1,2 GW paneler i Norge (ca. 850 kWh per kW; NVE regner 8 TWh ≈ 10 GW, altså det samme). 20 TWh på
+tak er ca. 24 GW, eller ca. 1/3–2/3 av det tekniske takpotensialet (30–58 TWh), og mer enn dobbelt så mye som NVE
+venter i 2040. NVE skriver at potensialet på tak er mye høyere enn det som teknisk og økonomisk kan bygges ut (bæreevne,
+retning, skygge), og NVE har ikke kvalitetssikret potensialtallene. 20 TWh er derfor en øvre ytterkant: «storstilt»
+solkraft på tak, ca. 25 ganger dagens. 10 TWh er omtrent regjeringens mål for 2030 eller NVEs anslag for 2040.
+
+**Forbehold om prisvirkningen:** NVE fant med Samnett (2030-systemet, 30 værår) at 8 mot 4 TWh sol gir «lite utslag»
+på årsprisen, mest lavere priser vår og sommer og i ukene før snøsmeltingen i tørre år. Solkraft får lavest oppnådd
+pris av alle teknologiene, fordi sola skinner samtidig i hele Europa. Vår modell gir sol omtrent samme prisvirkning
+per TWh som annen produksjon (ca. −0,8 EUR/MWh per TWh), med Europa som i dag. Med «mye mer sol og vind» i Europa
+blir prisene lave når sola skinner også der, og virkningen av norsk sol bør bli mindre; det sjekkes når
+Europa-kjøringene er ferdige. Tallene for sol i appen er derfor heller i overkant.
 
 ## Slik er det lagt inn
 
@@ -90,7 +102,8 @@ Ett værår og ett scenario. Rutenettet (kombinasjoner_mer) har alle tre Europa-
 - SSB, solkraft: <https://www.ssb.no/energi-og-industri/faktaside/solkraft>
 - pv magazine, Norge 2025: <https://www.pv-magazine.com/2026/01/13/norway-adds-117-mw-of-solar-in-2025/>
 - Forskningsrådet, Energi2050 om solenergi (2026): <https://www.forskningsradet.no/siteassets/energi2050_referat_solenergi_24032026.pdf>
-- NVE, svar på oppdrag om solkraft: <https://www.nve.no/media/16752/notatet-nves-svar-paa-oppdrag-om-solkraft-og-annen-lokal-energiproduksjon.pdf>
+- NVE (5.2.2024), svar på oppdrag om solkraft: <https://www.nve.no/media/16752/notatet-nves-svar-paa-oppdrag-om-solkraft-og-annen-lokal-energiproduksjon.pdf>
+- IFE (2023), solkraft på eksisterende norske tak (SunPoint), omtalt i pv magazine 3.10.2025: <https://www.pv-magazine.com/2025/10/03/rooftop-solar-could-generate-30-twh-of-electricity-in-norway/>
 - Multiconsult for Solenergiklyngen m.fl., solkraft i bygningsmassen (2023): <https://www.nhoelektro.no/contentassets/f6d806685ea14792a651440c146005ca/230926-rapport-solkraft-i-bygningsmassen-og-samfunnet-rapport-utarbeidet-for-solenergiklyngen-nbbl-og-nelfo-av-multiconsult.pdf>
 - Multiconsult, teknoøkonomisk potensial på bygg: <https://www.nhoelektro.no/contentassets/f6d806685ea14792a651440c146005ca/230926-vedlegg-3-tekno-okonomisk-potensial-for-solkraft-pa-bygg.pdf>
 - NVE faktaark 3/2025, opprusting og utvidelse: <https://publikasjoner.nve.no/fakta/2025/fakta2025_03.pdf>

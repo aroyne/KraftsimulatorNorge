@@ -374,7 +374,8 @@ REKKER = [("1996", "1996 alene", "det tørreste året, fra vanlig fylling"),
           ("2009–2010", "2009 og 2010", "tørre år som kom etter hverandre"),
           ("1996–1997", "1996 og 1997", "fylling på bare 37 % ved nyttår før 1997"),
           ("2010–1996", "2010 og så 1996", "konstruert: de to tørreste årene rett etter hverandre")]
-TORRE_VALG = "industri i nord eller sør, vind på land i nord eller opprusting av vannkraft"
+TORRE_VALG = ("industri, vind, havvind, kjernekraft, sol på tak, elbiler, bedre bygg, opprusting, større turbiner "
+              "og pumpekraft, men bare for noen mengder")
 
 
 def torre_tabell(scen, valget, nett):
@@ -651,10 +652,11 @@ def storrelse_tekst(hva, twh):
                 f"eller {ganger(twh / 12.5)} ganger kraftverket som utredes i Aure og Heim (inntil 1500 MW, ca. 12,5 TWh/år).")
     if hva == "solceller på tak":
         gw = twh * SOL_GW_PER_TWH
-        return (f"Ca. {f'{gw:.1f}'.replace('.', ',')} GW solcellepaneler, {ganger(gw / 0.8)} ganger alt som var "
-                f"installert i Norge ved utgangen av 2025 (ca. 0,8 GW, 0,3–0,5 TWh/år). Det er ca. "
-                f"{100 * twh / 58:.0f}–{100 * twh / 30:.0f} % av det som teknisk får plass på takene (30–58 TWh/år); "
-                "regjeringens mål er 8 TWh sol i 2030. Mesteparten kommer om sommeren.")
+        return (f"Ca. {f'{gw:.1f}'.replace('.', ',')} GW solcellepaneler, {ganger(gw / 0.9)} ganger alt som var "
+                f"installert i Norge ved utgangen av 2025 (ca. 0,9 GW, 0,35 TWh i 2025). Det er ca. "
+                f"{100 * twh / 58:.0f}–{100 * twh / 30:.0f} % av det som teknisk får plass på takene (30–58 TWh/år, "
+                "IFE og Multiconsult), men NVE regner med at mye mindre kan bygges i praksis. Regjeringens mål er 8 TWh "
+                "sol i 2030; NVE venter 4 TWh i 2030 og 9 TWh i 2040. Mesteparten kommer om sommeren.")
     if hva.startswith("datasenter"):
         return (f"Som {ganger(twh / 3.3)} ganger alle datasentrene i Norge i 2025 (3,3 TWh), eller {ganger(twh / 2)} "
                 f"datasentre på 230 MW som det som bygges ved Narvik (ca. 2 TWh/år hver).")
@@ -918,8 +920,8 @@ def server(input, output, session):
                  "året i hver rekke (pris i Norge og forbruk som ikke blir dekket)"
                  + (", med nytt nett nord–sør." if n == "ja" else ", med dagens nett.")]
         if med is None and (fv is None or valget is not None):
-            tekst.append(f"Tørre år på rad er bare regnet for ingen utbygging og for {TORRE_VALG} (10 eller 20 "
-                         "TWh, bare ett valg om gangen). Tabellen viser derfor bare dagens system.")
+            tekst.append(f"Tørre år på rad er bare regnet for ett valg om gangen: {TORRE_VALG}. Dette valget er "
+                         "ikke regnet, så tabellen viser bare dagens system.")
         tekst.append("«Ikke dekket» betyr at det ikke er nok vann eller import, og prisen når taket i modellen. Modellen "
                      "har ikke reservekraft eller ekstra sparing når prisen er svært høy, så tallet viser at det "
                      "trengs tiltak (sparing, rasjonering, reservekraft), ikke hvor mye som faktisk må kobles ut.")
@@ -974,7 +976,9 @@ def server(input, output, session):
             tekst.append(f"{pt} TWh solceller på tak gir mest strøm om sommeren, når vi allerede har mye vann og "
                          "prisen er lav, og nesten ingenting om vinteren. Men vannkraften kan spare vannet om sommeren "
                          "og bruke det om vinteren, så solkraften senker også vinterprisen. Mye sol om sommeren må "
-                         "eksporteres, og da er kablene ofte fulle. " + NETT_TEKST[nett])
+                         "eksporteres, og da er kablene ofte fulle. Når Europa også har mye sol, er prisen lav samtidig der, så "
+                         "virkningen kan være mindre enn her (NVE fant lite utslag på årsprisen av 4 TWh mer sol). "
+                         + NETT_TEKST[nett])
         elif prod != "ingen":
             sted = "i Midt- og Nord-Norge" if "nord" in prod else "i Sør-Norge"
             tekst.append(f"{pt} TWh ny vindkraft {sted} gir mer kraft enn vi bruker. " + NETT_TEKST[nett])

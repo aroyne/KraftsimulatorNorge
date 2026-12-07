@@ -50,42 +50,84 @@ av et år er starten på det neste:
 - **1996–1997, 2009–2010 og 2002–2003:** de tørreste parene som faktisk kom etter hverandre (ca. 240 TWh på to år).
 - **2010–1996:** en konstruert påkjenning, de to tørreste årene rett etter hverandre (204 TWh på to år).
 
-Tallene gjelder det andre året i rekken (for ett år: det året). Udekket forbruk i Norge, GWh (timer), scenario
-normal:
+Tallene gjelder det andre året i rekken (for ett år: det året), for ett valg om gangen. Udekket forbruk i Norge,
+GWh (timer), scenario normal:
 
 | | 1996 | 2010 | 1996–1997 | 2009–2010 | 2002–2003 | 2010–1996 |
 |---|---|---|---|---|---|---|
 | Ingen utbygging | 0 | 0 | 46 (111 t) | 0 | 0 | 465 (548 t) |
+| Ingen utbygging, nytt nett | 0 | 0 | 3 (8 t) | 0 | 0 | 24 (108 t) |
 | Industri i nord 10 TWh | 0 | 0 | 165 (215 t) | 76 (148 t) | 56 (81 t) | 892 (751 t) |
+| Industri i nord 10 TWh, nytt nett | 0 | 0 | 1 (3 t) | 0 | 0 | 109 (202 t) |
 | Industri i nord 20 TWh | 0 | 0 | 455 (501 t) | 400 (418 t) | 160 (166 t) | 2656 (1712 t) |
 | Industri i nord 20 TWh, nytt nett | 0 | 0 | 3 (8 t) | 0 | 0 | 347 (334 t) |
+| Industri i sør 10 TWh | 0 | 0 | 31 (106 t) | 0 | 0 | 491 (535 t) |
 | Industri i sør 20 TWh | 0 | 0 | 26 (76 t) | 0 | 0 | 567 (510 t) |
+| Industri i sør 20 TWh, nytt nett | 0 | 0 | 1 (4 t) | 0 | 0 | 188 (234 t) |
+| Elbiler i hele landet 10 TWh | 0 | 0 | 90 (134 t) | 1 (6 t) | 0 | 712 (611 t) |
+| Bedre bygg i hele landet 10 TWh | 0 | 0 | 9 (55 t) | 0 | 0 | 231 (424 t) |
+| Vind på land i nord 10 TWh | 0 | 0 | 17 (64 t) | 0 | 0 | 263 (387 t) |
 | Vind på land i nord 20 TWh | 0 | 0 | 0 | 0 | 0 | 127 (328 t) |
+| Havvind i sør 10 TWh | 0 | 0 | 57 (145 t) | 12 (41 t) | 0 | 540 (572 t) |
+| Havvind i sør 20 TWh | 0 | 0 | 71 (160 t) | 20 (62 t) | 15 (53 t) | 611 (616 t) |
+| Kjernekraft i Midt-Norge 10 TWh | 0 | 0 | 22 (97 t) | 0 | 0 | 96 (281 t) |
+| Kjernekraft på Østlandet 10 TWh | 0 | 0 | 61 (148 t) | 11 (37 t) | 0 | 457 (546 t) |
+| Solceller på tak 20 TWh | 0 | 0 | 13 (49 t) | 0 | 0 | 216 (318 t) |
 | Opprusting av vannkraft 10 TWh | 0 | 0 | 22 (86 t) | 0 | 0 | 418 (516 t) |
+| Mer effekt i vannkraften 5 GW | 0 | 0 | 75 (184 t) | 42 (82 t) | 17 (59 t) | 512 (562 t) |
+| Pumpekraft på Sørlandet 2 GW | 0 | 0 | 48 (115 t) | 0 | 0 | 477 (552 t) |
 
 Scenario krise:
 
 | | 1996 | 2010 | 1996–1997 | 2009–2010 | 2002–2003 | 2010–1996 |
 |---|---|---|---|---|---|---|
 | Ingen utbygging | 0 | 0 | 0 | 0 | 0 | 170 (273 t) |
+| Ingen utbygging, nytt nett | 0 | 0 | 0 | 0 | 0 | 0 |
 | Industri i nord 10 TWh | 0 | 0 | 0 | 0 | 0 | 465 (507 t) |
+| Industri i nord 10 TWh, nytt nett | 0 | 0 | 0 | 0 | 0 | 1 (3 t) |
 | Industri i nord 20 TWh | 0 | 0 | 168 (188 t) | 0 | 0 | 1523 (1115 t) |
 | Industri i nord 20 TWh, nytt nett | 0 | 0 | 0 | 0 | 0 | 14 (41 t) |
+| Industri i sør 10 TWh | 0 | 0 | 0 | 0 | 0 | 154 (233 t) |
 | Industri i sør 20 TWh | 0 | 0 | 0 | 0 | 0 | 118 (184 t) |
+| Industri i sør 20 TWh, nytt nett | 0 | 0 | 0 | 0 | 0 | 11 (31 t) |
+| Elbiler i hele landet 10 TWh | 0 | 0 | 0 | 0 | 0 | 255 (301 t) |
+| Bedre bygg i hele landet 10 TWh | 0 | 0 | 0 | 0 | 0 | 77 (176 t) |
+| Vind på land i nord 10 TWh | 0 | 0 | 0 | 0 | 0 | 78 (197 t) |
 | Vind på land i nord 20 TWh | 0 | 0 | 0 | 0 | 0 | 41 (187 t) |
+| Havvind i sør 10 TWh | 0 | 0 | 0 | 0 | 0 | 227 (351 t) |
+| Havvind i sør 20 TWh | 0 | 0 | 0 | 0 | 0 | 275 (379 t) |
+| Kjernekraft i Midt-Norge 10 TWh | 0 | 0 | 0 | 0 | 0 | 39 (176 t) |
+| Kjernekraft på Østlandet 10 TWh | 0 | 0 | 0 | 0 | 0 | 208 (327 t) |
+| Solceller på tak 20 TWh | 0 | 0 | 0 | 0 | 0 | 107 (203 t) |
 | Opprusting av vannkraft 10 TWh | 0 | 0 | 0 | 0 | 0 | 176 (300 t) |
+| Mer effekt i vannkraften 5 GW | 0 | 0 | 0 | 0 | 0 | 260 (367 t) |
+| Pumpekraft på Sørlandet 2 GW | 0 | 0 | 0 | 0 | 0 | 178 (281 t) |
 
 Pris i Norge det andre året, EUR/MWh, normal:
 
 | | 1996 | 2010 | 1996–1997 | 2009–2010 | 2002–2003 | 2010–1996 |
 |---|---|---|---|---|---|---|
 | Ingen utbygging | 82 | 75 | 83 | 79 | 79 | 172 |
+| Ingen utbygging, nytt nett | 81 | 74 | 74 | 79 | 81 | 129 |
 | Industri i nord 10 TWh | 91 | 84 | 109 | 105 | 97 | 222 |
+| Industri i nord 10 TWh, nytt nett | 89 | 83 | 81 | 88 | 88 | 174 |
 | Industri i nord 20 TWh | 106 | 105 | 164 | 162 | 118 | 406 |
 | Industri i nord 20 TWh, nytt nett | 99 | 93 | 92 | 98 | 96 | 237 |
+| Industri i sør 10 TWh | 91 | 84 | 87 | 87 | 87 | 183 |
 | Industri i sør 20 TWh | 101 | 93 | 95 | 95 | 94 | 208 |
+| Industri i sør 20 TWh, nytt nett | 98 | 92 | 89 | 95 | 95 | 199 |
+| Elbiler i hele landet 10 TWh | 91 | 84 | 96 | 89 | 87 | 197 |
+| Bedre bygg i hele landet 10 TWh | 72 | 65 | 67 | 70 | 71 | 145 |
+| Vind på land i nord 10 TWh | 75 | 68 | 67 | 70 | 70 | 135 |
 | Vind på land i nord 20 TWh | 70 | 61 | 56 | 64 | 65 | 103 |
+| Havvind i sør 10 TWh | 74 | 68 | 80 | 76 | 74 | 174 |
+| Havvind i sør 20 TWh | 66 | 60 | 75 | 71 | 72 | 178 |
+| Kjernekraft i Midt-Norge 10 TWh | 73 | 67 | 70 | 70 | 69 | 110 |
+| Kjernekraft på Østlandet 10 TWh | 73 | 66 | 79 | 75 | 72 | 161 |
+| Solceller på tak 20 TWh | 67 | 60 | 60 | 64 | 65 | 126 |
 | Opprusting av vannkraft 10 TWh | 77 | 70 | 71 | 73 | 74 | 161 |
+| Mer effekt i vannkraften 5 GW | 80 | 73 | 92 | 89 | 87 | 178 |
+| Pumpekraft på Sørlandet 2 GW | 82 | 75 | 84 | 79 | 80 | 174 |
 
 Fyllingen 1. januar det andre året (normal, ingen utbygging): 37 % (1997), 62 % (2010), 48 % (2003), 41 % (1996 etter
 2010). Laveste fylling i løpet av året: 9–12 %, mot 14 % når et tørt år starter fra normal fylling.
@@ -96,15 +138,23 @@ Fyllingen 1. januar det andre året (normal, ingen utbygging): 37 % (1997), 62 %
 - **Ett tørt år alene sier lite om risikoen.** Uten tørre år på rad blir det aldri udekket forbruk, uansett valg.
   Med den konstruerte påkjenningen (2010 og så 1996) blir det udekket forbruk også i dag (0,5 TWh i normal), og
   prisen dobles.
-- **20 TWh industri i nord uten nytt nett er det klart mest sårbare valget:** udekket forbruk i alle de tre
-  historiske parene (160–455 GWh i normal), og 2,7 TWh i påkjenningen, nesten alt i nord. Prisen i NO3 blir
-  300–900 EUR/MWh. Med nytt nett nord–sør forsvinner nesten alt i de historiske parene. Industrien i nord tåler
-  altså vanlige år, men ikke tørre år på rad, uten mer nett. Også 10 TWh gir udekket forbruk i alle de historiske parene i normal
-  (56–165 GWh), men ikke i krisen, der mer vann holdes igjen.
-- **Industri i sør** gjør påkjenningen litt verre (567 mot 465 GWh), men klarer de historiske parene.
-- **Vind i nord hjelper mest** av valgene her: ingen udekket forbruk i de historiske parene, og påkjenningen går ned
-  fra 465 til 127 GWh. Vinden gir energi uavhengig av tilsiget, så vannet kan spares. Opprusting av vannkraften
-  (10 TWh) gir mer vann, men mindre når det er tørt (opprustingen er en andel av tilsiget), og hjelper lite.
+- **Nord er flaskehalsen.** I påkjenningen er 348 av 465 GWh udekket forbruk i nord. Nytt nett nord–sør alene fjerner
+  nesten alt (24 GWh, og ingenting i krisen): da kan sør hjelpe nord.
+- **Industri i nord uten nytt nett er det klart mest sårbare valget:** 10 TWh gir udekket forbruk i alle de tre
+  historiske parene i normal (56–165 GWh), 20 TWh 160–455 GWh og 2,7 TWh i påkjenningen, nesten alt i nord. Prisen i
+  NO3 blir 300–900 EUR/MWh. Med nytt nett nord–sør forsvinner nesten alt i de historiske parene. Industrien i nord
+  tåler altså vanlige år, men ikke tørre år på rad, uten mer nett. I krisen holdes mer vann igjen, og bare 20 TWh i
+  1996–97 gir udekket forbruk i de historiske parene.
+- **Ny produksjon i nord hjelper mest:** vind på land i nord (20 TWh: ingen udekket forbruk i de historiske parene,
+  påkjenningen ned fra 465 til 127 GWh) og kjernekraft i Midt-Norge (10 TWh: ned til 96 GWh). Vind og kjernekraft gir
+  energi uavhengig av tilsiget, så vannet kan spares.
+- **Ny produksjon i sør hjelper ikke**, og gjør det litt verre: havvind i sør (20 TWh: 611 GWh) og kjernekraft på
+  Østlandet (457 GWh). Den kommer ikke fram til nord uten mer nett, og den senker vannverdiene, så det brukes litt
+  mer vann det første tørre året (fylling 40 mot 41 % før det andre). Det samme gjelder større turbiner (512 GWh).
+- **Sol på tak (20 TWh) og bedre bygg (10 TWh) halverer påkjenningen** (216 og 231 GWh): de er spredt over hele
+  landet, også i nord. Elbiler (10 TWh) gjør den verre (712 GWh).
+- **Opprusting og pumpekraft** endrer lite: opprustingen gir mindre når det er tørt (den er en andel av tilsiget), og
+  pumpekraft flytter bare energi.
 - **I krisen blir det mindre udekket forbruk enn i normal**, fordi høye vannverdier gjør at produsentene holder
   igjen mer vann (fylling 53 mot 41 % før det andre året i påkjenningen). Prisene er høyere hele tiden.
 

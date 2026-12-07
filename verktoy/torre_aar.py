@@ -7,7 +7,8 @@ Ellers regnes hvert værår for seg med normal fylling 1. januar. Her regnes kor
   - 1996–1997, 2009–2010 og 2002–2003: de tørreste parene som faktisk kom etter hverandre (ca. 240 TWh på to år);
   - 2010–1996: konstruert påkjenning, de to tørreste årene rett etter hverandre (204 TWh på to år).
 
-For noen valg (ingen utbygging, industri i nord (10 og 20 TWh) og sør, vind i nord, opprusting av vannkraft), med og uten nytt nett,
+For mange valg (ingen utbygging, industri i nord og sør, vind, havvind, kjernekraft, sol på tak, elbiler, bedre
+bygg, opprusting, større turbiner og pumpekraft), med og uten nytt nett,
 i normal og krise. Resultatet skrives til data/resultater/torre_aar/torre_aar.csv; --samle lager sammendraget
 (torre_aar_sammendrag.csv) av det andre året i hver rekke.
 
@@ -33,7 +34,22 @@ VALG = [("ingen", 0, "ingen", 0, "nei"),
         ("ingen", 0, "i nord", 20, "ja"),
         ("ingen", 0, "i sør", 20, "nei"),
         ("vind på land i nord", 20, "ingen", 0, "nei"),
-        ("ingen", 0, "opprusting av vannkraft", 10, "nei")]
+        ("ingen", 0, "opprusting av vannkraft", 10, "nei"),
+        # Lagt til etterpå: flere valg, og nytt nett uten annen utbygging (til sammenligning med valgene med nett)
+        ("ingen", 0, "ingen", 0, "ja"),
+        ("ingen", 0, "i nord", 10, "ja"),
+        ("ingen", 0, "i sør", 10, "nei"),
+        ("ingen", 0, "i sør", 20, "ja"),
+        ("vind på land i nord", 10, "ingen", 0, "nei"),
+        ("havvind i sør", 10, "ingen", 0, "nei"),
+        ("havvind i sør", 20, "ingen", 0, "nei"),
+        ("kjernekraft i Midt-Norge", 10, "ingen", 0, "nei"),
+        ("kjernekraft på Østlandet", 10, "ingen", 0, "nei"),
+        ("solceller på tak", 20, "ingen", 0, "nei"),
+        ("ingen", 0, "elbiler i hele landet", 10, "nei"),
+        ("ingen", 0, "bedre bygg i hele landet", 10, "nei"),
+        ("ingen", 0, "pumpekraft på Sørlandet", 2000, "nei"),
+        ("ingen", 0, "mer effekt i vannkraften", 5000, "nei")]
 SCENARIOER = ["normal", "krise"]
 VIS = ["Norge (EUR/MWh)", "NO3", "NO2", "Fylling Norge 1. jan (%)", "Laveste fylling Norge (%)",
        "De 100 dyreste timene nord (EUR/MWh)", "De 100 dyreste timene sør (EUR/MWh)",
