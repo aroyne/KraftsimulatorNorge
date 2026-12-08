@@ -202,6 +202,65 @@ er svært høy, og Sverige er like tørr samme år (samme værår). Tallene er d
 (rasjonering, sparing, reservekraft), ikke et anslag på hvor mye som faktisk må kobles ut. De er best til å
 sammenligne valg.
 
+### Pakker: ny industri sammen med ny produksjon
+
+Udekket forbruk (GWh) det andre året, scenario normal (krise i parentes for påkjenningen):
+
+| Pakke | 1996–97 | 2009–10 | 2002–03 | 2010–1996 |
+|---|---|---|---|---|
+| Ingen utbygging | 46 | 0 | 0 | 465 (170) |
+| Industri i nord 20 TWh | 455 | 400 | 160 | 2656 (1523) |
+| Industri i nord 20 + vind på land i nord 20 | 26 | 67 | 0 | 792 (363) |
+| Industri i nord 20 + vind i nord 20, nytt nett | 0 | 0 | 0 | 141 (0) |
+| Industri i nord 20 + kjernekraft i Midt-Norge 20 | 27 | 0 | 0 | **128** (43) |
+| Industri i nord 20 + havvind i sør 20, nytt nett | 27 | 0 | 0 | 788 (71) |
+| Industri i nord 20, bare nytt nett | 2 | 0 | 0 | 347 (14) |
+| Industri i nord 10 + vind i nord 10 | 33 | 14 | 0 | 638 (248) |
+| Industri i nord 10 + vind i nord 20 | 20 | 0 | 0 | 380 (131) |
+| Industri i nord 10 + kjernekraft i Midt-Norge 10 | 24 | 0 | 0 | 188 (44) |
+| Industri i sør 20 + havvind i sør 20 | 58 | 0 | 0 | 821 (279) |
+| Industri i sør 20 + kjernekraft på Østlandet 20 | 51 | 0 | 0 | 472 (193) |
+
+- **Ny kraft i nord tar bort det meste av problemet med industri i nord** i de historiske parene. Like mye vind som
+  industri (20 + 20) gir 0–67 GWh i stedet for 160–455.
+- **Men vind er ikke like god som kjernekraft i tørre år.** I påkjenningen er vind og industri 20 + 20 (792 GWh)
+  verre enn dagens system (465), mens kjernekraft og industri 20 + 20 (128) er bedre. De tørreste årene var også
+  stille: vinden i nord ga 8–14 % mindre enn normalt i 1996 og 2010, og vintrene ga ca. 20 % mindre enn i andre
+  år. Vinden senker dessuten vannverdiene, så det brukes mer vann det første året. Kjernekraften gir det samme hvert
+  år og full effekt hele vinteren.
+- **Nytt nett er det som virker best sammen med industri i nord:** vind 20 + industri 20 med nytt nett gir 141 GWh i
+  påkjenningen og ingenting i krisen.
+- **Havvind i sør hjelper ikke industri i nord** i tørre år, heller ikke med nytt nett (788 GWh i påkjenningen, mot
+  347 med bare nett).
+- **Industri i sør med like mye ny kraft i sør** er omtrent som i dag i de historiske parene, men verre i
+  påkjenningen med havvind (821).
+
+### Hvor sikre er tallene? Følsomhetstester
+
+Tre forutsetninger endret én om gangen (`verktoy/torre_aar_folsomhet.py`, scenario normal), påkjenningen 2010–1996,
+GWh udekket forbruk det andre året:
+
+| Valg | Som før | Ekstra sparing | Sverige i et vanlig år | Lav fylling 1. januar |
+|---|---|---|---|---|
+| Ingen utbygging | 465 | 207 | 275 | 514 |
+| Nytt nett | 24 | 3 | 5 | 36 |
+| Industri i nord 10 TWh | 892 | 496 | 667 | 978 |
+| Industri i nord 20 TWh | 2656 | 1416 | 2333 | 3681 |
+| Industri i nord 20 TWh, nytt nett | 347 | 63 | 122 | 480 |
+| Vind på land i nord 20 TWh | 127 | 52 | 94 | 167 |
+| Havvind i sør 20 TWh | 611 | 295 | 447 | 648 |
+
+- **Ekstra sparing:** 1000 MW kobles ut ved 500 EUR/MWh og 1000 MW til ved 1500 EUR/MWh (ca. 10 + 10 % av det
+  alminnelige forbruket), i tillegg til det fleksible forbruket. Det omtrent halverer tallene.
+- **Sverige i et vanlig år** (tilsiget fra 2009) i stedet for like tørr som Norge: ca. 10–40 % mindre. Tørre år i
+  Norge og Sverige henger sammen (korrelasjon 0,86), så det er mest realistisk at begge er tørre.
+- **Lav fylling 1. januar** (80 % av normalt, ca. 54 % i stedet for 68 %, som etter høsten 2022): litt verre i
+  påkjenningen, men **da gir også ett enkelt tørt år udekket forbruk i dagens system** (1996: 136 GWh; 2010: 62 GWh),
+  og alle de historiske parene gir 38–56 GWh.
+- **Rekkefølgen mellom valgene er den samme i alle testene:** nytt nett hjelper mest, industri i nord uten nett er
+  verst, vind i nord hjelper og havvind i sør gjør det litt verre. Konklusjonene holder, men mengdene kan være
+  halvparten eller noe mer.
+
 ## Begrensninger
 
 - Ingen reserver (Statnett holder av effekt til reserver), ingen feil på kraftverk eller linjer, og ingen

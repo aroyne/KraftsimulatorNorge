@@ -115,6 +115,7 @@ if (DATA / "torre_aar.csv").exists():
 TILSIG = pd.Series({int(a): v for a, v in VALG.get("tilsig Norge TWh", {}).items()}, dtype=float)
 
 KURS = 11.5  # NOK per EUR, fast
+OPPSUMMERING = "https://github.com/aroyne/KraftsimulatorNorge/blob/main/notater/oppsummering.md"
 ORE = KURS / 10  # EUR/MWh → øre/kWh
 TORT, VAATT = 1996, 2015
 
@@ -388,7 +389,18 @@ REKKER = [("1996", "1996 alene", "det tørreste året, fra vanlig fylling"),
           ("1996–1997", "1996 og 1997", "fylling på bare 37 % ved nyttår før 1997"),
           ("2010–1996", "2010 og så 1996", "konstruert: de to tørreste årene rett etter hverandre")]
 TORRE_VALG = ("industri, vind, havvind, kjernekraft, sol på tak, elbiler, bedre bygg, opprusting, større turbiner "
-              "og pumpekraft, men bare for noen mengder")
+              "og pumpekraft, og noen pakker med industri og ny produksjon, men bare for noen mengder")
+
+
+def torre_pakke(scen, prod, pt, ind, it, nett, tillegg):
+    """Tabellen for en pakke (ny produksjon og nytt forbruk samtidig, uten andre valg), eller None."""
+    if prod == "ingen" or ind == "ingen" or not pt or not it or float(pt) != int(float(pt)) \
+            or float(it) != int(float(it)):
+        return None
+    if [x for x in tillegg if x[0] in ELEKTRIFISERING_NAVN or x[0] in MER_BEREGNET]:
+        return None
+    n = "ja" if nett in ("ja", "nord–sør") else "nei"
+    return TORRE.get((scen, prod, int(float(pt)), ind.replace("datasenter ", ""), int(float(it)), n))
 
 
 def torre_tabell(scen, valget, nett):
@@ -579,7 +591,8 @@ OM = ui.div(
         ui.tags.li("Tørre år er det mest usikre: hvor dyre de blir, avhenger av hvordan magasinene tømmes."),
         style=_LITEN,
     ),
-    ui.p(ui.HTML('Data: NVE (FRAM, CC BY 4.0), ENTSO-E og SSB. Koden og notatene er åpne (MIT-lisens): '
+    ui.p(ui.HTML(f'Hovedfunnene: <a href="{OPPSUMMERING}" target="_blank">oppsummeringen</a>. '
+                 'Data: NVE (FRAM, CC BY 4.0), ENTSO-E og SSB. Koden og notatene er åpne (MIT-lisens): '
                  '<a href="https://github.com/aroyne/KraftsimulatorNorge" target="_blank">'
                  'github.com/aroyne/KraftsimulatorNorge</a>.'), style=_LITEN),
 )
@@ -638,6 +651,9 @@ app_ui = ui.page_sidebar(
                   style="color:#52514e;font-size:0.85em"),
         width=330,
     ),
+    ui.p(ui.HTML(f'Hva er de viktigste funnene? <a href="{OPPSUMMERING}" target="_blank">Les oppsummeringen</a> '
+                 '(én side, for politikere og andre som skal ta stilling til industri, kraft og nett).'),
+         style="margin-bottom:0;font-size:0.95em"),
     ui.output_ui("tall"),
     ui.card(ui.card_header("Strømprisen gjennom året"), ui.output_ui("figur_aar")),
     ui.card(ui.card_header("Strømprisen i hvert værår"), ui.output_ui("figur_vaeraar")),
@@ -927,6 +943,10 @@ def server(input, output, session):
         fv = forsyning_valg(prod, pt, ind, it, nett, tillegg)
         valget, n = fv if fv is not None else (None, "ja" if nett in ("ja", "nord–sør") else "nei")
         uten, med = torre_tabell(s, valget, n)
+        pakke = torre_pakke(s, prod, pt, ind, it, nett, tillegg) if fv is None else None
+        if pakke is not None:
+            valget, med = "pakke", pakke
+            uten = TORRE.get((s, "ingen", 0, "ingen", 0, n))
         uten_dagens = uten is None and n == "ja"
         if uten_dagens:  # ingen utbygging er bare regnet med dagens nett
             uten = TORRE.get((s, "ingen", 0, "ingen", 0, "nei"))
@@ -941,7 +961,9 @@ def server(input, output, session):
                          "ikke regnet, så tabellen viser bare dagens system.")
         tekst.append("«Ikke dekket» betyr at det ikke er nok vann eller import, og prisen når taket i modellen. Modellen "
                      "har ikke reservekraft eller ekstra sparing når prisen er svært høy, så tallet viser at det "
-                     "trengs tiltak (sparing, rasjonering, reservekraft), ikke hvor mye som faktisk må kobles ut.")
+                     "trengs tiltak (sparing, rasjonering, reservekraft), ikke hvor mye som faktisk må kobles ut. "
+                     "En test med ekstra sparing når prisen er svært høy omtrent halverer tallene, men rekkefølgen "
+                     "mellom valgene er den samme.")
         if uten_dagens:
             tekst.append("«Uten utbyggingen» er her med dagens nett.")
         if europa != "som i dag":

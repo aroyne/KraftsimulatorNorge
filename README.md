@@ -29,6 +29,7 @@ verste timene. Resultatene er forhåndsberegnet over 29 værår.
 
 ## Notater
 
+- **[Hovedfunn: oppsummering for politikere](notater/oppsummering.md)**: pris, sted, tørre år på rad, pakker og hvor sikre tallene er
 - **[Slik virker modellen (flytskjema)](notater/modell_flytskjema.md)**: datagrunnlag, vannverdier og markedsoppgjøret time for time
 - **[Vannverdier: hva vi har lært](notater/vannverdier_oppsummering.md)**: hva SDP er, og hvilke mekanismer som bestemmer vannverdiene og prisen i Norge
 - [Simulatoren: plan for formidlingsverktøyet](notater/simulator_plan.md): forhåndsberegnet rutenett og nettapp (utkast)
@@ -36,7 +37,7 @@ verste timene. Resultatene er forhåndsberegnet over 29 værår.
 - [Størrelser, flere valg og spillvarme](notater/storrelser_og_spillvarme.md): hva valgene tilsvarer, interpolasjon, fjernvarme og spillvarme
 - [Elektrifisering og bedre bygg](notater/elektrifisering.md): elbiler og bygg; årsprisen følger mengden, toppen følger når strømmen brukes
 - [Sol, mer vannkraft og lagring](notater/sol_vannkraft_lagring.md): solceller på tak (potensial og virkning), opprusting, større turbiner, pumpekraft og batterier; lagring endrer årsprisen lite i Norge
-- [Forsyningssikkerhet i de verste timene](notater/forsyningssikkerhet.md): knapphet viser seg som pris og lav fylling, ikke som for lite effekt; tørre år på rad er den største risikoen, særlig med mye industri i nord uten nytt nett
+- [Forsyningssikkerhet i de verste timene](notater/forsyningssikkerhet.md): knapphet viser seg som pris og lav fylling, ikke som for lite effekt; tørre år på rad er den største risikoen, særlig med mye industri i nord uten nytt nett; pakker og følsomhetstester
 - [Kontroll av tilnærmingene i simulatoren](notater/kontroll_tilnaerming.md): interpolasjon og sammenlegging mot nøyaktige kjøringer
 - [FRAM-datasettet (NVE)](notater/fram_datasett.md): åpent datasett for Nord-Europa, CC BY 4.0
 - [ODIN (KTH)](notater/odin.md): åpen nordisk dispatchmodell i Python
