@@ -274,19 +274,24 @@ def kjor_rekke(d, navn, aar=None, beta=0.02, vind=True, forbruk=True, kontinent=
 
 
 def kjor_rekker(d, navn, rekker, beta=0.02, sdp_vaer="kontinent", forventning="første", forsyning=True,
-                logg=False):
+                logg=False, startfylling=1.0, aar_sverige=None):
     """Korte rekker av værår, f.eks. tørre år på rad: [[2002, 2003], [2010, 1996]]. Hver rekke starter med normal
     fylling 1. januar det første året; fyllingen ved slutten av et år er starten på det neste (som i kjor_rekke).
     Vannverdiene regnes én gang for alle rekkene. Forventningen som i kjor_rekke.
+    Følsomhetstester: startfylling (faktor på normalfyllingen 1. januar det første året, f.eks. 0,8) og aar_sverige
+    (tilsiget i Sverige fra dette værået hvert år, i stedet for samme år som Norge).
     Returnerer en tabell med én rad per år i hver rekke (kolonnene rekke, år nr., værår og nøkkeltallene, med
     forsyningssikkerhet når forsyning=True)."""
     ds, tab, vaer = _forbered(d, navn, beta, True, True, True, sdp_vaer, None)
+    if aar_sverige is not None:
+        vaer = {**vaer, "aar_sverige": aar_sverige}
+    start = "normal" if startfylling == 1.0 else ds.normal[ds.omraader].iloc[0] * startfylling
     tab_senere = tab
     if forventning == "første" and SCENARIOER[navn]["neste_aar"] != 1.0:
         tab_senere = _forbered(d, navn, beta, True, True, True, sdp_vaer, None, neste_aar=1.0)[1]
     rader = []
     for rekke in rekker:
-        fylling = "normal"
+        fylling = start
         for i, a in enumerate(rekke):
             _start(ds, tab if i == 0 else tab_senere, beta, vaer, forsyning=forsyning)
             rad, _, fylling = _simuler_vaeraar(a, fylling)

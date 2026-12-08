@@ -522,7 +522,7 @@ def _vaeravvik(fil, navn, aar, tid):
     return pd.DataFrame(dogn(_paa_tidsakse(p, aar, tid)) / normal, index=tid, columns=navn)
 
 
-def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True):
+def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True, aar_sverige=None):
     """Kopi av inndata med været fra et værår i FRAM i stedet for det historiske året:
       - tilsig (1991–2020): FRAMs tilsig, skalert til dagens system
       - vind (1951–2019, vind=True): grunnlagets vindproduksjon i snitt × værårets profil (snitt 1 over 1991–2019)
@@ -531,7 +531,8 @@ def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True):
         dagens forbruk (toppen i 2010 ville blitt 33 GW for Norge), så bare avviket brukes.
     Nivåene (energi per år i et normalår) er altså grunnlagets; værået gir variasjonen. Priser og kapasitet
     beholdes. startfylling: «normal» (normalfyllingen ved årets start, nøytralt for scenarioer), «aaret», eller en
-    Series med fyllingsgrad per område (f.eks. fra slutten av forrige værår, se scenario.kjor_rekke)."""
+    Series med fyllingsgrad per område (f.eks. fra slutten av forrige værår, se scenario.kjor_rekke).
+    aar_sverige: tilsiget i Sverige fra et annet værår (følsomhetstest: Norge tørt, Sverige ikke); ellers samme år."""
     from copy import copy
     dag = tilsig_vaeraar(aar)
     i = np.minimum(d.tid.dayofyear.values, 365) - 1  # dagnummer i værårets 365 dager
@@ -539,6 +540,11 @@ def vaeraar(d, aar, startfylling="normal", vind=True, forbruk=True):
     O = list(d.omraader)
     ny.tilsig_reg = pd.DataFrame({o: dag[f"{o}_regulerbart"].values[i] * 1000 / 24 for o in O}, index=d.tid)
     ny.tilsig_ureg = pd.DataFrame({o: dag[f"{o}_uregulert"].values[i] * 1000 / 24 for o in O}, index=d.tid)
+    if aar_sverige is not None:
+        se = tilsig_vaeraar(aar_sverige)
+        for o in [o for o in O if o.startswith("SE")]:
+            ny.tilsig_reg[o] = se[f"{o}_regulerbart"].values[i] * 1000 / 24
+            ny.tilsig_ureg[o] = se[f"{o}_uregulert"].values[i] * 1000 / 24
     oppr = (d.info or {}).get("opprusting") if isinstance(d.info, dict) else None
     if oppr:  # opprusting og utvidelse (utbygging.bygg): mer regulert tilsig
         for o, f in oppr.items():

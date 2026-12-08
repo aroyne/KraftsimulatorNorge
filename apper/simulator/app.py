@@ -129,9 +129,9 @@ OMRAADER = {
 STED = {"Norge": "i hele Norge", "NO1": "i Øst-Norge", "NO2": "i Sør-Norge", "NO3": "i Midt-Norge",
         "NO4": "i Nord-Norge", "NO5": "i Vest-Norge"}
 SCENARIOER = {
-    "lav": "Lave priser: mye fornybar kraft, ingen kriser",
-    "normal": "Normale priser, som i 2023",
-    "krise": "Krise: høye priser, som under energikrisen",
+    "lav": "Lave priser: mye fornybar kraft, ingen kriser. Ventes å falle videre",
+    "normal": "Normale priser, som i 2023. Ventes å holde seg",
+    "krise": "Krise: høye priser, som under energikrisen. Ventes å stige videre",
 }
 VAER = {"alle": "Alle værår (1991–2019)", "typisk": "Et typisk år", "tort": f"Et tørt år ({TORT})",
         "vaatt": f"Et vått år ({VAATT})"}
@@ -587,6 +587,10 @@ OM = ui.div(
 app_ui = ui.page_sidebar(
     ui.sidebar(
         ui.input_radio_buttons("scenario", "Prisene i Europa", SCENARIOER, selected="normal"),
+        ui.tags.p("Valget gjelder to ting: prisene i Europa det året som regnes (ca. 46, 92 eller 230 øre/kWh i "
+                  "snitt), og hva kraftprodusentene venter for neste år. Prisene i år bestemmer prisnivået i Norge. "
+                  "Forventningen avgjør hvor mye vann produsentene sparer i magasinene til neste år.",
+                  style="color:#52514e;font-size:0.85em"),
         ui.input_radio_buttons("europa", "Hva Europa bygger", EUROPA, selected="som i dag"),
         ui.tags.hr(),
         ui.input_radio_buttons("produksjon", "Ny kraftproduksjon i Norge",

@@ -31,6 +31,9 @@ FLEKS_MW = {"ned": 2500.0, "opp": 2500.0}
 # Prisen for hvert trinn som faktor av prisnivået på kontinentet; MW deles likt på trinnene. Trinnene ligger rundt
 # dagens prisnivå i Norge (ca. 0,7 × kontinentet). Lenger unna (ned 1,0–1,5, opp 0,2–0,5) dempet de lite.
 FAKTORER = {"ned": (0.8, 0.9, 1.0, 1.2), "opp": (0.65, 0.55, 0.45, 0.35)}
+# Ekstra sparing når prisen blir svært høy (følsomhetstest, verktoy/torre_aar_folsomhet.py): (MW i Norge, EUR/MWh),
+# faste priser uavhengig av scenarioet. Tom = av (standard).
+KRISESPARING = []
 
 
 def prisnivaa(d):
@@ -56,6 +59,10 @@ def trinn(d, prisfaktor=1.0):
             mw.append(andel * FLEKS_MW[retning] / len(f))
             pris.append(p0 * faktor)
             fortegn.append(tegn)
+    for m, p in KRISESPARING:
+        mw.append(andel * m)
+        pris.append(float(p))
+        fortegn.append(1.0)
     return np.array(mw).T, np.array(pris), np.array(fortegn)
 
 
