@@ -41,6 +41,7 @@ Valgene kan settes i lenken, f.eks.
 - [Elektrifisering og bedre bygg](notater/elektrifisering.md): elbiler og bygg; årsprisen følger mengden, toppen følger når strømmen brukes
 - [Sol, mer vannkraft og lagring](notater/sol_vannkraft_lagring.md): solceller på tak (potensial og virkning), opprusting, større turbiner, pumpekraft og batterier; lagring endrer årsprisen lite i Norge
 - [Forsyningssikkerhet i de verste timene](notater/forsyningssikkerhet.md): knapphet viser seg som pris og lav fylling, ikke som for lite effekt; tørre år på rad er den største risikoen, særlig med mye industri i nord uten nytt nett; pakker og følsomhetstester
+- [Klimaendringer i tilsiget](notater/klima_tilsig.md): et våtere klima mot 2050 senker prisen ca. 11 %, men gjør ikke de tørreste årene på rad mindre farlige
 - [Kontroll av tilnærmingene i simulatoren](notater/kontroll_tilnaerming.md): interpolasjon og sammenlegging mot nøyaktige kjøringer
 - [FRAM-datasettet (NVE)](notater/fram_datasett.md): åpent datasett for Nord-Europa, CC BY 4.0
 - [ODIN (KTH)](notater/odin.md): åpen nordisk dispatchmodell i Python

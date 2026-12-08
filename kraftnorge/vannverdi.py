@@ -37,11 +37,8 @@ VINDU = 4  # uker tilsig som bestemmer tilsigsklassen
 
 def tilsigsscenarier(fra=1991, til=2020):
     """Ukentlig tilsig (MWh) per område og type: dict område → {'reg': (år × 52), 'ureg': (år × 52)}."""
-    dag = pd.read_csv(DATA / "vannkraft" / "tilsig_skalert_GWh_per_dag.csv", index_col=0, parse_dates=True)
-    se = DATA / "vannkraft" / "tilsig_sverige_skalert_GWh_per_dag.csv"
-    if se.exists():
-        dag = dag.join(pd.read_csv(se, index_col=0, parse_dates=True))
-    dag = dag.loc[f"{fra}":f"{til}"]
+    from kraftnorge.inndata import les_tilsig
+    dag = les_tilsig().loc[f"{fra}":f"{til}"]
     uke = np.minimum((dag.index.dayofyear - 1) // 7, UKER - 1)  # dag 365 (og 366) havner i uke 52
     ut = {}
     for o in OMRAADER + SVERIGE:

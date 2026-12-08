@@ -577,6 +577,9 @@ OM = ui.div(
     ui.h6("Hva modellen ikke får med"),
     ui.tags.ul(
         ui.tags.li("Hva utbyggingen koster, og hvem som betaler (nettleie, støtte)."),
+        ui.tags.li("Klimaendringer: været er 1991–2019. En test med tilsiget i et klima rundt 2050 (mer om vinteren, "
+                   "mindre om sommeren, ca. 5 % mer i året) ga ca. 8 øre/kWh lavere pris med normale priser, men like "
+                   "mye knapphet når de to tørreste årene kommer rett etter hverandre."),
         ui.tags.li("Om det er plass i strømnettet: nytt forbruk står ofte i kø hos Statnett og nettselskapene."),
         ui.tags.li("At Europa også endrer seg over tid: prisnivået er satt i scenarioet, og Europa svarer bare litt på "
                    "norsk handel."),

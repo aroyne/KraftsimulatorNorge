@@ -124,7 +124,10 @@ Se i appen: [sol på tak 20 TWh](https://aroyne.github.io/KraftsimulatorNorge/ap
 - Kraftsystemet i 2023, ikke 2030: forbruket, nettet og Europa vil endre seg.
 - Ingen reserver, feil på kraftverk eller nett, og ingen flaskehalser inne i hvert prisområde.
 - Lokale nettgrenser (om nettet i en kommune tåler mer forbruk) er ikke med.
-- Været 1991–2019, uten klimaendringer.
+- Været 1991–2019. En test med klimaendringer i tilsiget mot 2050 (mer vann om vinteren, mindre om sommeren, ca.
+  5 % mer i året) ga ca. 8 øre/kWh lavere pris med normale priser og mindre knapphet i tørre år slik vi har sett
+  dem, men like mye når de to tørreste årene kommer rett etter hverandre: produsentene venter mer vann og bruker
+  mer tidlig ([klimaendringer i tilsiget](klima_tilsig.md)). Konklusjonene over endres ikke.
 
 Mer om modellen og tallene: [notatene](../README.md#notater), særlig
 [forsyningssikkerhet](forsyningssikkerhet.md) og [sammenligningen med NVE og Statnett](sammenligning_nve_statnett.md).

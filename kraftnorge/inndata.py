@@ -22,6 +22,7 @@ har normal fordeling gjennom året, skalert til årets svenske vannkraftproduksj
 være like fullt ved slutten av året). Normal- og startfylling fra ENTSO-Es magasinstatistikk.
 """
 
+import os
 from dataclasses import dataclass, field
 
 import h5py
@@ -467,12 +468,39 @@ def sverige(aar, tid, kilde=None):
                 magasin=magasin, fylling0=fylling0, normal=normal, info=info)
 
 
-def tilsig_vaeraar(aar):
-    """Daglig tilsig (GWh) per område og type for et værår (1991–2020) fra FRAM, skalert til dagens system."""
+# Klimaendringer i tilsiget (følsomhetstest, verktoy/klima.py). Faktor på tilsiget per årstid (måneder), likt for
+# alle områder (i Sverige bare fordelingen over året, se les_tilsig). «2050»: ca. 2031–2060 i et høyt utslippsscenario, fra 1991–2020:
+#   vinter (des–feb) +34 %, høst (sep–nov) +12 % og sommer (jun–aug) −14 %: halvparten av endringene mot 2071–2100 i
+#   Klima i Norge 2025 (+68, +24 og −27 %); våren (mar–mai) +21 % slik at tilsiget i Norge i alt øker med 5 % (NVE
+#   2019: +4 % mot 2031–2060, RCP8.5; Klima i Norge 2025: +7 % avrenning mot midten av århundret). Snøsmeltingen
+#   kommer tidligere og blir mindre. Områder med mye sommertilsig (nord) øker minst (NO4 ca. +2 %, NO1 ca. +6 %).
+# Settes med miljøvariabelen KRAFTNORGE_KLIMA (så den følger med til prosessene som regner værårene).
+KLIMA_SCENARIOER = {"2050": {12: 1.34, 1: 1.34, 2: 1.34, 3: 1.21, 4: 1.21, 5: 1.21, 6: 0.86, 7: 0.86, 8: 0.86,
+                             9: 1.12, 10: 1.12, 11: 1.12}}
+KLIMA = os.environ.get("KRAFTNORGE_KLIMA") or None
+
+
+def les_tilsig():
+    """Daglig tilsig (GWh) per område og type for alle værår (Norge og Sverige), skalert til dagens system, med
+    klimaendringene i KLIMA hvis de er slått på."""
     dag = pd.read_csv(DATA / "vannkraft" / "tilsig_skalert_GWh_per_dag.csv", index_col=0, parse_dates=True)
     se = DATA / "vannkraft" / "tilsig_sverige_skalert_GWh_per_dag.csv"
     if se.exists():
         dag = dag.join(pd.read_csv(se, index_col=0, parse_dates=True))
+    if KLIMA:
+        f = dag.index.month.map(KLIMA_SCENARIOER[KLIMA]).values.astype(float)
+        ny = dag.mul(f, axis=0)
+        # Sverige: bare tilsiget over året endres (tidligere snøsmelting, mer om vinteren), ikke mengden per år;
+        # faktorene er laget for Norge, og Sør-Sverige med mye vintertilsig ville ellers fått +14–18 %
+        se = [k for k in dag.columns if k.startswith("SE")]
+        ny[se] = ny[se] * (dag[se].sum() / ny[se].sum())
+        dag = ny
+    return dag
+
+
+def tilsig_vaeraar(aar):
+    """Daglig tilsig (GWh) per område og type for et værår (1991–2020) fra FRAM, skalert til dagens system."""
+    dag = les_tilsig()
     dag = dag.loc[str(aar)]
     return dag[~((dag.index.month == 2) & (dag.index.day == 29))]  # 365 dager
 
