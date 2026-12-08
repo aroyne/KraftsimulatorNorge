@@ -597,6 +597,65 @@ OM = ui.div(
                  'github.com/aroyne/KraftsimulatorNorge</a>.'), style=_LITEN),
 )
 
+PRODUKSJON_VALG = {"ingen": "Ingen", "vind på land i nord": "Vindkraft på land i Midt- og Nord-Norge",
+                   "havvind i sør": "Havvind i Sør-Norge", "kjernekraft i Midt-Norge": "Kjernekraft i Midt-Norge",
+                   "kjernekraft på Østlandet": "Kjernekraft på Østlandet",
+                   "solceller på tak": "Solceller på tak i hele landet"}
+INDUSTRI_VALG = {"ingen": "Ingen", "i nord": "Industri i Midt- og Nord-Norge", "i sør": "Industri i Øst- og Sør-Norge",
+                 "datasenter i nord": "Datasentre i Midt- og Nord-Norge",
+                 "datasenter i sør": "Datasentre i Øst- og Sør-Norge"}
+NETT_VALG = {"nei": "Nei, dagens nett", "nord–sør": "Sterkere nett mellom nord og sør",
+             "kabel": "Ny kabel til utlandet for den nye kraften", "ja": "Begge deler"}
+
+APP_URL = "https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/"
+# Lenker med valgene satt: ?scenario=krise&industri=i+nord&industri_twh=20 (input-navn = verdi; det som ikke står i
+# lenken, får standardverdien). (valgene, standard) for hver radioknapp og liste; avkrysningsboksene er «1» eller «0».
+LENKE_VALG = {"scenario": (SCENARIOER, "normal"), "europa": (EUROPA, "som i dag"),
+              "produksjon": (PRODUKSJON_VALG, "ingen"), "produksjon_twh": (MENGDER, "10"),
+              "industri": (INDUSTRI_VALG, "ingen"), "industri_twh": (MENGDER, "10"), "elbiler": (ELBILER, "0"),
+              "lading": (LADING, "kveld"), "bygg": (BYGG, "0"), "opprusting": (OPPRUSTING, "0"),
+              "effekt": (EFFEKT_VALG, "0"), "pumpe": (GW_VALG, "0"), "batteri": (GW_VALG, "0"),
+              "nett": (NETT_VALG, "nei"), "omraade": (OMRAADER, "Norge"), "vaer": (VAER, "alle")}
+LENKE_BOKSER = ["kjernevarme", "spillvarme"]
+
+
+LENKE_JS = """
+(function () {
+  function send() {
+    var s = window.location.search;
+    try { if (window.parent !== window && window.parent.location.search) { s = window.parent.location.search; } }
+    catch (e) {}
+    Shiny.setInputValue('url_lenke', s || '?', {priority: 'event'});
+  }
+  var sendt = false;
+  function en() { if (!sendt) { sendt = true; send(); } }
+  $(document).on('shiny:sessioninitialized', en);
+  // Hvis økten alt er i gang når skriptet kjører, sendes adressen litt senere
+  if (window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected && Shiny.shinyapp.isConnected()) {
+    setTimeout(en, 500);
+  }
+})();
+Shiny.addCustomMessageHandler('lenke', function (m) {
+  try {
+    var w = window.parent !== window ? window.parent : window;
+    w.history.replaceState(null, '', w.location.pathname + m.sok);
+  } catch (e) {}
+});
+"""
+
+
+def lenke_fra(valg):
+    """Adressen til appen med valgene (dict input-navn → verdi) som avviker fra standard."""
+    from urllib.parse import urlencode
+    q = {k: v for k, v in valg.items() if k in LENKE_VALG and v != LENKE_VALG[k][1]}
+    q.update({k: "1" for k in LENKE_BOKSER if valg.get(k)})
+    if q.get("produksjon", "ingen") == "ingen":
+        q.pop("produksjon_twh", None)
+    if q.get("industri", "ingen") == "ingen":
+        q.pop("industri_twh", None)
+    return APP_URL + ("?" + urlencode(q) if q else "")
+
+
 app_ui = ui.page_sidebar(
     ui.sidebar(
         ui.input_radio_buttons("scenario", "Prisene i Europa", SCENARIOER, selected="normal"),
@@ -606,20 +665,12 @@ app_ui = ui.page_sidebar(
                   style="color:#52514e;font-size:0.85em"),
         ui.input_radio_buttons("europa", "Hva Europa bygger", EUROPA, selected="som i dag"),
         ui.tags.hr(),
-        ui.input_radio_buttons("produksjon", "Ny kraftproduksjon i Norge",
-                               {"ingen": "Ingen", "vind på land i nord": "Vindkraft på land i Midt- og Nord-Norge",
-                                "havvind i sør": "Havvind i Sør-Norge",
-                                "kjernekraft i Midt-Norge": "Kjernekraft i Midt-Norge",
-                                "kjernekraft på Østlandet": "Kjernekraft på Østlandet",
-                                "solceller på tak": "Solceller på tak i hele landet"}),
+        ui.input_radio_buttons("produksjon", "Ny kraftproduksjon i Norge", PRODUKSJON_VALG),
         ui.input_radio_buttons("produksjon_twh", "TWh/år", MENGDER, selected="10", inline=True),
         ui.panel_conditional("input.produksjon.startsWith('kjernekraft')",
                              ui.input_checkbox("kjernevarme", "Varmen brukes til fjernvarme", False)),
         ui.output_ui("storrelse_prod"),
-        ui.input_radio_buttons("industri", "Nytt forbruk i Norge",
-                               {"ingen": "Ingen", "i nord": "Industri i Midt- og Nord-Norge",
-                                "i sør": "Industri i Øst- og Sør-Norge", "datasenter i nord": "Datasentre i Midt- og Nord-Norge",
-                                "datasenter i sør": "Datasentre i Øst- og Sør-Norge"}),
+        ui.input_radio_buttons("industri", "Nytt forbruk i Norge", INDUSTRI_VALG),
         ui.input_radio_buttons("industri_twh", "TWh/år", MENGDER, selected="10", inline=True),
         ui.panel_conditional("input.industri.startsWith('datasenter')",
                              ui.input_checkbox("spillvarme", "Spillvarmen brukes til fjernvarme", False)),
@@ -639,13 +690,12 @@ app_ui = ui.page_sidebar(
         ui.input_radio_buttons("batteri", "Batterier (2 timer)", GW_VALG, selected="0", inline=True),
         ui.output_ui("storrelse_mer"),
         ui.tags.hr(),
-        ui.input_radio_buttons("nett", "Bygges det nytt strømnett samtidig?",
-                               {"nei": "Nei, dagens nett", "nord–sør": "Sterkere nett mellom nord og sør",
-                                "kabel": "Ny kabel til utlandet for den nye kraften",
-                                "ja": "Begge deler"}),
+        ui.input_radio_buttons("nett", "Bygges det nytt strømnett samtidig?", NETT_VALG),
         ui.tags.hr(),
         ui.input_select("omraade", "Hvor bor du?", OMRAADER, selected="Norge"),
         ui.input_radio_buttons("vaer", "Været", VAER, selected="alle"),
+        ui.output_ui("lenke"),
+        ui.tags.script(ui.HTML(LENKE_JS)),
         ui.tags.p("1 TWh er 1 milliard kWh. 10 TWh er omtrent 7 % av forbruket i Norge, eller strømmen til ca. "
                   "680 000 husholdninger (14 700 kWh i året, SSB 2024).",
                   style="color:#52514e;font-size:0.85em"),
@@ -783,6 +833,46 @@ NETTKO = ui.p(ui.HTML(
 
 
 def server(input, output, session):
+    lenke_lest = reactive.value(False)
+
+    @reactive.effect
+    @reactive.event(input.url_lenke)
+    def _valg_fra_lenken():
+        """Setter valgene fra adressen (?scenario=krise&industri=i+nord ...), én gang når appen starter. I Shinylive
+        kjører appen i en ramme, så adressen leses fra siden rundt (skriptet LENKE_JS)."""
+        from urllib.parse import parse_qs
+        q = {k: v[0] for k, v in parse_qs((input.url_lenke() or "").lstrip("?")).items()}
+        for k, v in q.items():
+            if k in LENKE_VALG and v in LENKE_VALG[k][0]:
+                if k == "omraade":
+                    ui.update_select(k, selected=v)
+                else:
+                    ui.update_radio_buttons(k, selected=v)
+            elif k in LENKE_BOKSER:
+                ui.update_checkbox(k, value=v in ("1", "ja", "true"))
+        lenke_lest.set(True)
+
+    @reactive.calc
+    def lenke_url():
+        return lenke_fra({k: input[k]() for k in LENKE_VALG} | {k: input[k]() for k in LENKE_BOKSER})
+
+    @reactive.effect
+    async def _adressefelt():
+        """Adressefeltet viser valgene, så adressen kan kopieres (etter at valgene fra lenken er satt)."""
+        url = lenke_url()
+        if lenke_lest.get():
+            await session.send_custom_message("lenke", {"sok": url[len(APP_URL):]})
+
+    @render.ui
+    def lenke():
+        url = lenke_url()
+        return ui.div(
+            ui.tags.label("Lenke til disse valgene", style="font-size:0.9em;margin-bottom:0.2em"),
+            ui.tags.input(type="text", value=url, readonly=True, onclick="this.select()",
+                          style="width:100%;font-size:0.8em;padding:3px;border:1px solid #ccc;border-radius:4px"),
+            ui.HTML(f'<a href="{escape(url)}" target="_blank" style="font-size:0.8em">Åpne i ny fane</a>'),
+            style="margin-bottom:0.8em")
+
     @render.ui
     def storrelse_elektrifisering():
         t = elektrifisering_tekst(int(input.elbiler()), input.lading(), int(input.bygg()))

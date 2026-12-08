@@ -12,6 +12,9 @@ Midt-Norge eller på Østlandet, med eller uten fjernvarme, solceller på tak), 
 med eller uten spillvarme), 1–20 TWh, flere elbiler og bedre bygg, mer av vannkraften (opprusting, større turbiner),
 pumpekraft og batterier, og nett nord–sør og ny kabel til utlandet. Appen viser prisen og hvor trangt det blir i de
 verste timene. Resultatene er forhåndsberegnet over 29 værår.
+Valgene kan settes i lenken, f.eks.
+<https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?industri=i+nord&industri_twh=20&nett=ja>
+(navnene er de samme som i appen; adressefeltet viser alltid valgene som er gjort).
 
 ## Innhold
 

@@ -1,8 +1,8 @@
 # Hva skjer med strømprisen og forsyningen? Hovedfunn fra kraftsimulatoren
 
 > For politikere og andre som skal ta stilling til ny industri, ny kraftproduksjon og nett. Desember 2026.
-> Simulatoren: <https://aroyne.github.io/KraftsimulatorNorge/>. Tallene er fra en modell av kraftsystemet i 2023 og
-> 29 værår (1991–2019), ikke prognoser. De er best til å sammenligne valg.
+> Simulatoren: <https://aroyne.github.io/KraftsimulatorNorge/>. Lenkene «Se i appen» åpner den med valgene satt.
+> Tallene er fra en modell av kraftsystemet i 2023 og 29 værår (1991–2019), ikke prognoser. De er best til å sammenligne valg.
 
 ## Funnene
 
@@ -23,6 +23,8 @@ Hva Europa gjør, flytter prisen mer enn noe Norge selv bygger. Valgene i Norge 
 dette nivået: **10 TWh nytt forbruk gir ca. 14 % høyere pris, og 10 TWh ny produksjon ca. 14 % lavere.** Med
 normale priser er det ca. 10 øre/kWh, i en krise ca. 20 øre/kWh.
 
+Se i appen: [krise](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?scenario=krise), [lave priser](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?scenario=lav), [10 TWh industri i sør med krisepriser](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?scenario=krise&industri=i+s%C3%B8r).
+
 ### 2. Det er stedet som avgjør, ikke bare mengden
 
 Norge har lite nett mellom nord og sør. Det som bygges i Midt- og Nord-Norge, virker derfor mest der:
@@ -37,6 +39,8 @@ Norge har lite nett mellom nord og sør. Det som bygges i Midt- og Nord-Norge, v
 
 **Ny industri og ny kraft på samme sted** holder prisen omtrent der den er. Nytt nett nord–sør jevner ut prisene:
 nord får litt høyere og sør litt lavere pris.
+
+Se i appen: [20 TWh industri i nord](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?industri=i+nord&industri_twh=20&omraade=NO3), [industri og vind i nord](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?produksjon=vind+p%C3%A5+land+i+nord&produksjon_twh=20&industri=i+nord&industri_twh=20&omraade=NO3), [havvind i sør](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?produksjon=havvind+i+s%C3%B8r&produksjon_twh=20&omraade=NO2).
 
 ### 3. Den egentlige risikoen er tørre år på rad, særlig i nord
 
@@ -54,6 +58,8 @@ magasinene å fylles opp igjen:
 Mangelen er nesten bare i Midt- og Nord-Norge, fordi nettet mot sør er for svakt til at Sør-Norge kan hjelpe.
 **Nytt nett nord–sør er det enkelttiltaket som gjør mest for forsyningssikkerheten.** 465 GWh er omtrent
 årsforbruket til ca. 30 000 husholdninger.
+
+Se i appen (kortet «De verste timene», under «Tørre år på rad»): [dagens system](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/), [nytt nett nord–sør](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?nett=nord%E2%80%93s%C3%B8r).
 
 ### 4. Ny industri i nord trenger nett eller ny kraft i nord
 
@@ -75,6 +81,8 @@ Mangelen er nesten bare i Midt- og Nord-Norge, fordi nettet mot sør er for svak
 - **Ny kraft i sør hjelper lite for industri i nord,** heller ikke med nytt nett.
 
 «Nytt nett» er sterkere nett mellom nord og sør, og en ny kabel til utlandet når det bygges ny kraft.
+
+Se i appen: [industri i nord alene](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?industri=i+nord&industri_twh=20), [med vind i nord](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?produksjon=vind+p%C3%A5+land+i+nord&produksjon_twh=20&industri=i+nord&industri_twh=20), [med kjernekraft i Midt-Norge](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?produksjon=kjernekraft+i+Midt-Norge&produksjon_twh=20&industri=i+nord&industri_twh=20), [med nytt nett](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?industri=i+nord&industri_twh=20&nett=ja).
 
 ### 5. Hvor sikre er tallene?
 
@@ -98,6 +106,8 @@ Norge. Vi har testet hva som skjer om dette endres:
   i de strammeste timene. De løser ikke tørre år, fordi de ikke lager ny energi.
 - **Bedre bygg** (etterisolering og varmepumper) senker både prisen og toppen i forbruket, og hjelper i tørre år.
   **Flere elbiler** øker forbruket og gjør tørre år litt verre.
+
+Se i appen: [sol på tak 20 TWh](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?produksjon=solceller+p%C3%A5+tak&produksjon_twh=20), [med nytt nett](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?produksjon=solceller+p%C3%A5+tak&produksjon_twh=20&nett=ja), [batterier 2 GW](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?batteri=2000), [bedre bygg 10 TWh](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?bygg=10).
 
 ## Hva betyr det for beslutninger?
 
