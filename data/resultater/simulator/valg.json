@@ -9,7 +9,8 @@
   "vind på land i nord",
   "havvind i sør",
   "kjernekraft i Midt-Norge",
-  "kjernekraft på Østlandet"
+  "kjernekraft på Østlandet",
+  "solceller på tak"
  ],
  "industri": [
   "ingen",
@@ -33,6 +34,13 @@
   },
   "kjernekraft på Østlandet": {
    "NO1": 1.0
+  },
+  "solceller på tak": {
+   "NO1": 0.4,
+   "NO2": 0.25,
+   "NO3": 0.13,
+   "NO4": 0.09,
+   "NO5": 0.13
   }
  },
  "fordeling industri": {
@@ -45,13 +53,56 @@
    "NO2": 0.5
   }
  },
+ "Europa (svingning × faktor)": {
+  "som i dag": 1.0,
+  "mer sol og vind": 2.0,
+  "mer jevn produksjon": 0.5
+ },
+ "elektrifisering (TWh)": {
+  "valg": {
+   "elbiler i hele landet": "elbiler",
+   "bedre bygg i hele landet": "byggsparing"
+  },
+  "mengder": [
+   5,
+   10
+  ]
+ },
+ "spillvarme (TWh strøm spart)": {
+  "fordeling": {
+   "spillvarme i nord": {
+    "NO3": 0.5,
+    "NO4": 0.5
+   },
+   "spillvarme i sør": {
+    "NO1": 0.5,
+    "NO2": 0.5
+   },
+   "kjernevarme i Midt-Norge": {
+    "NO3": 1.0
+   },
+   "kjernevarme på Østlandet": {
+    "NO1": 1.0
+   }
+  },
+  "mengder": [
+   2,
+   4
+  ]
+ },
  "nytt nett": {
   "nord–sør (MW)": {
    "NO3–NO4": 1000,
    "NO1–NO3": 1000,
    "NO3–NO5": 500
   },
-  "kabel NO2–DE per 10 TWh ny produksjon (MW)": 1400
+  "kabel NO2–DE per 10 TWh ny produksjon (MW)": 1400,
+  "valg": [
+   "nei",
+   "ja",
+   "nord–sør",
+   "kabel"
+  ]
  },
  "værår": [
   1991,
@@ -84,7 +135,7 @@
   2018,
   2019
  ],
- "kombinasjoner": 270,
+ "kombinasjoner": 1050,
  "tilsig Norge TWh": {
   "1991": 118.3,
   "1992": 144.6,

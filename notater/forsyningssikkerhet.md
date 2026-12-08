@@ -2,7 +2,7 @@
 
 > 7. desember 2026. Årsprisen sier lite om de få timene der det er trangt. `kraftnorge/forsyning.py` regner
 > nøkkeltall for de verste timene i hver kjøring (slås på med `scenario.kjor_vaeraar(forsyning=True)`), og
-> `verktoy/regn_forsyning.py` regner dem for ett valg om gangen (102 kjøringer). Appen viser dem i kortet «De verste
+> `verktoy/regn_forsyning.py` regner dem for ett valg om gangen (162 kjøringer, ferdige 8. desember 2026). Appen viser dem i kortet «De verste
 > timene: er det nok strøm?».
 
 ## Hva som måles
@@ -37,6 +37,44 @@ Ett kaldt år (2010) og ett tørt (1996), uten utbygging og med 20 TWh ny indust
   svært høy pris og lav fylling.
 - **Nord blir trangt med mye ny industri uten nett:** marginen i nord faller fra ca. 3,6 til ca. 1,1 GW, og prisen
   er over 300 EUR/MWh i 3–4 000 timer i stedet for ca. 250.
+
+## Alle valgene, ett år om gangen
+
+Alle 162 kjøringene: 27 valg, med og uten nytt nett, i tre scenarioer, over 29 værår, hvert år fra normal fylling.
+Timer med knapphetspris er medianen over værårene. Laveste margin uten import er den strammeste timen i alle værårene.
+
+| Valg (uten nytt nett) | Knapphetstimer nord, normal / krise | Knapphetstimer sør, normal / krise | Laveste margin nord (GW) | Laveste margin Norge (GW) |
+|---|---|---|---|---|
+| Ingen utbygging | 0 / 0 | 7 / 86 | 3,1 | 12,2 |
+| Industri i nord 10 TWh | 0 / 39 | 11 / 145 | 1,9 | 10,9 |
+| Industri i nord 20 TWh | **654 / 1731** | 73 / 274 | **0,7** | 9,6 |
+| Industri i nord 20 TWh, med nytt nett | 42 / 322 | 43 / 256 | 0,7 | 9,6 |
+| Industri i sør 20 TWh | 0 / 18 | **478 / 742** | 3,0 | 9,5 |
+| Elbiler 10 TWh | 0 / 3 | 89 / 248 | 2,3 | 9,8 |
+| Bedre bygg 10 TWh | 0 / 0 | 0 / 1 | 4,0 | 14,8 |
+| Vind på land i nord 20 TWh | 0 / 0 | 0 / 52 | 3,6 | 13,4 |
+| Kjernekraft i Midt-Norge 20 TWh | 0 / 0 | 0 / 40 | 5,7 | 14,8 |
+| Havvind i sør 20 TWh | 0 / 0 | 0 / 0 | 3,1 | 12,8 |
+| Sol på tak 20 TWh | 0 / 0 | 0 / 0 | 3,2 | 12,6 |
+| Mer effekt i vannkraften 5 GW | 0 / 0 | 0 / 28 | 4,6 | 17,2 |
+| Pumpekraft på Sørlandet 2 GW | 0 / 0 | 0 / 49 | 3,1 | 14,2 |
+| Batterier 2 GW | 0 / 0 | 2 / 74 | 3,1 | 12,2 |
+
+- **I normal og krise gir ingen valg udekket forbruk i ett enkelt år** når magasinene er normalt fylt 1. januar. Det
+  skjer bare med tørre år på rad (se under).
+- **I lav (lave priser i Europa) kan det skje i det tørreste året, 1996:** vannet er lite verdt, så det brukes tidlig.
+  Uten utbygging gir det 4 GWh, med industri i nord 10 TWh 41 GWh og med 20 TWh 231 GWh (verst i 2010). Med nytt nett
+  er det ingenting udekket for noen valg.
+- **Industri i nord uten nett er det eneste valget som gjør nord trangt:** marginen faller til 0,7 GW, og prisen er
+  høy i flere hundre timer i et vanlig år. Nytt nett tar det meste bort i normal, men ikke i krisen.
+- **Stort nytt forbruk i sør (industri, elbiler)** gir flere dyre timer i sør. Det er mer pris enn mangel: marginen i
+  Norge er fortsatt 9–10 GW.
+- **Bedre bygg, mer effekt i vannkraften og pumpekraft gir mest margin.** Bedre bygg senker toppen i forbruket.
+  Turbinene og pumpekraften gir mer effekt å kjøre i den kaldeste timen.
+- **Batteriene teller ikke med i marginen**, fordi de bare har energi til noen timer. De tar likevel bort noen av de
+  dyreste timene i sør.
+- **Med nytt nett kan det bli flere dyre timer i sør** når det bygges mye i nord (kjernekraft eller vind 20 TWh:
+  16 timer i normal mot 0), fordi prisene jevnes ut mellom nord og sør.
 
 ## Tørre år på rad
 

@@ -50,7 +50,7 @@ def pakk(tmp):
     # Slanke data: bare kolonnene appen bruker, med kombinasjonene nummerert (app.slank)
     app = runpy.run_path(str(ROT / "apper" / "simulator" / "app.py"))
     app["AAR"].to_csv(mappe / "data" / "aar.csv", index=False, float_format="%.1f")
-    app["til_npz"](app["UKER"], mappe / "data" / "uker.npz")  # hele EUR/MWh holder i ukesfigurene; binært, raskt å lese
+    app["til_npz"](app["UKER"], mappe / "data", app["AAR"])  # uker_<scenario>.npz: hele EUR/MWh, binært, raskt å lese
     return mappe
 
 

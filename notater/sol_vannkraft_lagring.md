@@ -29,8 +29,20 @@ solkraft på tak, ca. 25 ganger dagens. 10 TWh er omtrent regjeringens mål for 
 på årsprisen, mest lavere priser vår og sommer og i ukene før snøsmeltingen i tørre år. Solkraft får lavest oppnådd
 pris av alle teknologiene, fordi sola skinner samtidig i hele Europa. Vår modell gir sol omtrent samme prisvirkning
 per TWh som annen produksjon (ca. −0,8 EUR/MWh per TWh), med Europa som i dag. Med «mye mer sol og vind» i Europa
-blir prisene lave når sola skinner også der, og virkningen av norsk sol bør bli mindre; det sjekkes når
-Europa-kjøringene er ferdige. Tallene for sol i appen er derfor heller i overkant.
+blir prisene lave når sola skinner også der, og virkningen av norsk sol burde bli mindre.
+
+Sjekket med de ferdige Europa-kjøringene (normal, median over værårene, Norge snitt, EUR/MWh):
+
+| 20 TWh sol på tak | Europa som i dag | Mye mer sol og vind | Mer jevn produksjon |
+|---|---|---|---|
+| Uten nytt nett | 60,0 → 44,4 (−15,6) | 51,8 → 35,5 (−16,3) | 64,9 → 49,7 (−15,2) |
+| Med nytt nett | 59,1 → 51,8 (−7,3) | 50,6 → 44,6 (−6,0) | 64,4 → 55,9 (−8,5) |
+
+- **Mer sol i Europa gjør nesten ikke norsk sol mindre verdt i modellen.** Vannkraften flytter vannet fra sommer til
+  vinter uansett, så prisvirkningen er omtrent den samme.
+- **Nettet betyr mer:** med nytt nett (mer kabelkapasitet) eksporteres mye av sommersola, og virkningen halveres. Det
+  ligger nærmere NVEs resultat, som bygger på nettet i 2030.
+- Tallene for sol uten nytt nett er derfor trolig i overkant; tallene med nytt nett er mer på linje med NVE.
 
 ## Slik er det lagt inn
 

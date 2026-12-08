@@ -7,7 +7,8 @@ Målgruppen er beslutningstakere på lavt nivå (f.eks. lokalpolitikere), se not
 
 Resultatene legges i data/resultater/simulator/:
   - aar.csv:    nøkkeltall per kombinasjon og værår (én rad per kombinasjon × værår)
-  - uker.csv.gz: ukeserier (scenario.ukeserier) per kombinasjon og værår, i langt format
+  - uker_<scenario>.csv.gz: ukeserier (scenario.ukeserier) per kombinasjon og værår, i langt format, én fil per
+    scenario (krise, normal, lav) så hver fil holder seg godt under GitHubs grense på 50 MB
   - valg.json:  rutenettet, slik appen trenger det
 Allerede beregnede kombinasjoner hoppes over (data/resultater/simulator/deler/), så kjøringen kan avbrytes og startes
 igjen.
@@ -219,7 +220,9 @@ def samle():
     aar = pd.concat([les(p) for p in deler])
     uker = pd.concat([les(p.with_name(p.name.replace("_aar.csv", "_uker.csv.gz"))) for p in deler])
     aar.to_csv(UT / "aar.csv", index=False, float_format="%.1f")
-    uker.to_csv(UT / "uker.csv.gz", index=False, float_format="%.1f")
+    for s, g in uker.groupby("scenario"):
+        g.to_csv(UT / f"uker_{s}.csv.gz", index=False, float_format="%.1f")
+    (UT / "uker.csv.gz").unlink(missing_ok=True)  # den gamle samlede filen
     valg = {"scenario": SCENARIOER, "produksjon": ["ingen", *PRODUKSJON], "industri": ["ingen", *INDUSTRI],
             "mengder TWh": MENGDER, "fordeling produksjon": PRODUKSJON, "fordeling industri": INDUSTRI,
             "Europa (svingning × faktor)": scenario.EUROPA,
@@ -233,7 +236,7 @@ def samle():
             "kapasitet": scenario.KAPASITET, "grunnlag": 2023}
     (UT / "valg.json").write_text(json.dumps(valg, ensure_ascii=False, indent=1))
     print(f"{len(deler)} kombinasjoner samlet → {UT.relative_to(inndata.DATA.parent)}/ "
-          f"(uker.csv.gz {(UT / 'uker.csv.gz').stat().st_size / 1e6:.1f} MB)")
+          f"(ukeseriene {', '.join(f'{p.name} {p.stat().st_size / 1e6:.1f} MB' for p in sorted(UT.glob('uker_*.csv.gz')))})")
 
 
 def main():

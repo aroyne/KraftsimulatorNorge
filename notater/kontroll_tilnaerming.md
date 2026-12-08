@@ -34,4 +34,14 @@ er avviket ca. +3.
   kjørt med `verktoy/regn_liste.py nord`). Appen bruker dem når det ikke er valgt ny produksjon og bare én av elbiler og
   bedre bygg (`nord_eksakt`); mengder imellom interpoleres. Appen sier fortsatt fra (`usikker_kombinasjon`) når det i
   tillegg er valgt ny produksjon, eller både elbiler og bedre bygg. Europa-valgene legges til som før.
-- **Europa** (mer sol og vind, mer jevn produksjon) lagt til andre valg kontrolleres når rutenettet er ferdig.
+- **Europa lagt til andre valg virker også godt** (kontrollert 8. desember 2026, med det ferdige rutenettet):
+
+| Tilfelle | Nøyaktig | Appen | Avvik (median) | Største avvik i et værår |
+|---|---|---|---|---|
+| Havvind i sør 10 + industri i sør 10, nett, mer sol og vind, normal | 55,7 | 56,0 | +0,1 | 0,3 |
+| Vind på land i nord 20 + industri i nord 10, mer jevn produksjon, normal | 56,8 | 56,1 | −0,7 | 1,4 |
+| Havvind i sør 20, kabel, mer sol og vind, normal | 44,8 | 44,6 | −0,3 | 0,8 |
+| Kjernekraft på Østlandet 10 + industri i sør 10, nord–sør, mer sol og vind, krise | 140,0 | 141,2 | +1,0 | 2,4 |
+
+  Størst avvik i ett område: NO3 og NO4 ca. −2 EUR/MWh i tilfellet med vind og industri i nord. Det nøyaktig regnede
+  tilfellet med industri i nord og elbiler gir nå samme tall i appen (286,4).

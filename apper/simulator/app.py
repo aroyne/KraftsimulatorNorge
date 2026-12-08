@@ -32,9 +32,16 @@ def slank(aar, uker):
     return aar.merge(k, on=NOKKEL), uker.merge(k, on=NOKKEL)[["komb", "værår", "uke", *PRISER]]
 
 
-def til_npz(uker, fil):
-    """Ukesprisene som en binærfil (heltall EUR/MWh): pris[komb, værår, uke, PRISER]. Mye raskere å lese i nettleseren
-    enn CSV (Python kjører der som WebAssembly og bruker mange sekunder på å lese millioner av CSV-rader)."""
+def til_npz(uker, mappe, aar):
+    """Ukesprisene som binærfiler, én per scenario (uker_<scenario>.npz, heltall EUR/MWh): pris[komb, værår, uke, PRISER].
+    Mye raskere å lese i nettleseren enn CSV (Python kjører der som WebAssembly og bruker mange sekunder på å lese
+    millioner av CSV-rader), og bare scenarioet som er valgt, pakkes ut."""
+    scen = aar.drop_duplicates("komb").set_index("komb")["scenario"]
+    for s, g in uker.groupby(uker["komb"].map(scen)):
+        _til_npz(g, mappe / f"uker_{s}.npz")
+
+
+def _til_npz(uker, fil):
     import numpy as np
     u = uker.sort_values(["komb", "værår", "uke"])
     komb, aar, uke = np.unique(u["komb"]), np.unique(u["værår"]), np.unique(u["uke"])
@@ -43,20 +50,26 @@ def til_npz(uker, fil):
 
 
 class Ukeserier:
-    """Ukesprisene per kombinasjon (som DataFrame), laget først når en kombinasjon trengs."""
+    """Ukesprisene per kombinasjon (som DataFrame), laget først når en kombinasjon trengs. Filen for et scenario
+    (uker_<scenario>.npz) leses først når et valg i det scenarioet trengs."""
 
-    def __init__(self, fil):
-        import numpy as np
-        z = np.load(fil)
-        self.pris, self.aar, self.uke = z["pris"], z["aar"], z["uke"]
-        self.indeks = {int(k): i for i, k in enumerate(z["komb"])}
+    def __init__(self, mappe, aar):
+        self.mappe = mappe
+        self.scenario = aar.drop_duplicates("komb").set_index("komb")["scenario"].to_dict()
         self.tom = pd.DataFrame(columns=["komb", "værår", "uke", *PRISER])
+
+    @functools.lru_cache(maxsize=3)
+    def _fil(self, s):
+        import numpy as np
+        z = np.load(self.mappe / f"uker_{s}.npz")
+        return z["pris"], z["aar"], z["uke"], {int(k): i for i, k in enumerate(z["komb"])}
 
     @functools.lru_cache(maxsize=64)
     def __getitem__(self, k):
         import numpy as np
-        p = self.pris[self.indeks[k]]
-        a, u = np.meshgrid(self.aar, self.uke, indexing="ij")
+        pris, aar, uke, indeks = self._fil(self.scenario[k])
+        p = pris[indeks[k]]
+        a, u = np.meshgrid(aar, uke, indexing="ij")
         df = pd.DataFrame(p.reshape(-1, len(PRISER)).astype(float), columns=PRISER)
         df.insert(0, "uke", u.ravel())
         df.insert(0, "værår", a.ravel())
@@ -65,10 +78,10 @@ class Ukeserier:
 
 
 AAR = pd.read_csv(DATA / "aar.csv")
-if (DATA / "uker.npz").exists():  # den bygde appen (apper/bygg.py)
+if list(DATA.glob("uker_*.npz")):  # den bygde appen (apper/bygg.py)
     UKER = None
-else:  # hele resultatfilene (lokalt)
-    UKER = pd.read_csv(DATA / "uker.csv.gz")
+else:  # hele resultatfilene (lokalt), én fil per scenario
+    UKER = pd.concat([pd.read_csv(p) for p in sorted(DATA.glob("uker_*.csv.gz"))] or [pd.read_csv(DATA / "uker.csv.gz")])
     if "Europa" not in UKER:
         UKER["Europa"] = "som i dag"
 if "Europa" not in AAR:  # resultater fra før Europa ble et valg
@@ -79,7 +92,7 @@ if "komb" not in AAR:
 KOMB = {(s, p, int(pt), i, int(it), n, e): k
         for k, s, p, pt, i, it, n, e in AAR[["komb", *NOKKEL]].drop_duplicates().itertuples(index=False)}
 if UKER is None:
-    _UKESERIER = Ukeserier(DATA / "uker.npz")
+    _UKESERIER = Ukeserier(DATA, AAR)
     TABELL = {"aar": {k: d for k, d in AAR.groupby("komb")}, "uker": _UKESERIER}
     TOM = {"aar": AAR.iloc[:0], "uker": _UKESERIER.tom}
 else:
@@ -976,8 +989,9 @@ def server(input, output, session):
             tekst.append(f"{pt} TWh solceller på tak gir mest strøm om sommeren, når vi allerede har mye vann og "
                          "prisen er lav, og nesten ingenting om vinteren. Men vannkraften kan spare vannet om sommeren "
                          "og bruke det om vinteren, så solkraften senker også vinterprisen. Mye sol om sommeren må "
-                         "eksporteres, og da er kablene ofte fulle. Når Europa også har mye sol, er prisen lav samtidig der, så "
-                         "virkningen kan være mindre enn her (NVE fant lite utslag på årsprisen av 4 TWh mer sol). "
+                         "eksporteres, og da er kablene ofte fulle. Med nytt nett kan mer av sommersola eksporteres, og "
+                         "virkningen på prisen blir omtrent halvparten. NVE, som regner med nettet i 2030, fant lite "
+                         "utslag på årsprisen av 4 TWh mer sol, så tallene her er trolig i overkant. "
                          + NETT_TEKST[nett])
         elif prod != "ingen":
             sted = "i Midt- og Nord-Norge" if "nord" in prod else "i Sør-Norge"
