@@ -2,7 +2,7 @@
 
 > For politikere og andre som skal ta stilling til ny industri, ny kraftproduksjon og nett. Desember 2026.
 > Simulatoren: <https://aroyne.github.io/KraftsimulatorNorge/>. Lenkene «Se i appen» åpner den med valgene satt.
-> Tallene er fra en modell av kraftsystemet i 2023 og 29 værår (1991–2019), ikke prognoser. De er best til å sammenligne valg.
+> Tallene er fra en modell av kraftsystemet i 2023 (og i 2030, funn 7) og 29 værår (1991–2019), ikke prognoser. De er best til å sammenligne valg.
 
 ## Funnene
 
@@ -109,10 +109,35 @@ Norge. Vi har testet hva som skjer om dette endres:
 
 Se i appen: [sol på tak 20 TWh](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?produksjon=solceller+p%C3%A5+tak&produksjon_twh=20), [med nytt nett](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?produksjon=solceller+p%C3%A5+tak&produksjon_twh=20&nett=ja), [batterier 2 GW](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?batteri=2000), [bedre bygg 10 TWh](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?bygg=10).
 
+### 7. I 2030 er det mindre å gå på
+
+NVE og Statnett venter at forbruket øker ca. 20 TWh mer enn produksjonen fram til 2030 (datasentre, sokkelen,
+Melkøya, transport), og nesten ingen ny vindkraft. Kraftoverskuddet i et normalår faller fra ca. 22 til ca. 4 TWh.
+Med det lagt inn i modellen (normale priser):
+
+| | Dagens system | 2030 |
+|---|---|---|
+| Strømpris i Norge | ca. 69 øre/kWh | ca. 86 øre/kWh |
+| 20 TWh ny industri i nord, uten nytt nett: endring i Midt-Norge | ca. +40 øre/kWh | ca. +97 øre/kWh |
+| De to tørreste årene rett etter hverandre: forbruk som ikke kan dekkes | ca. 465 GWh | ca. 1 000 GWh |
+| Det samme med 20 TWh ny industri i nord | ca. 2 700 GWh | ca. 11 400 GWh |
+| Det samme med 20 TWh industri og 20 TWh kjernekraft i nord | ca. 130 GWh | ca. 400 GWh |
+
+- **Ny produksjon og nytt forbruk i sør virker omtrent som i dag.** Ny industri i nord virker dobbelt så mye, fordi
+  nord ikke lenger har overskudd å ta av.
+- **I 2030 er nytt nett alene ikke nok** for 20 TWh ny industri i nord i de tørreste årene (ca. 2 950 GWh). Industrien
+  trenger like mye ny, jevn kraft i nord.
+
+Sverige, nettet og Europa er som i dag. Mer forbruk i Sverige og Finland ville trolig gjort det strammere.
+Mer i [kraftsystemet i 2030](kraftsystem_2030.md).
+
+Se i appen: [2030](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?system=2030), [2030 med 20 TWh industri i nord](https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/?system=2030&industri=i+nord&industri_twh=20&omraade=NO3).
+
 ## Hva betyr det for beslutninger?
 
 - **Ny industri i Midt- og Nord-Norge bør komme sammen med nytt nett nord–sør eller ny, jevn kraftproduksjon i
-  nord.** Uten det blir prisen mye høyere der, og forsyningen sårbar i tørre år.
+  nord.** Uten det blir prisen mye høyere der, og forsyningen sårbar i tørre år. Med forbruket som ventes i 2030 er
+  nytt nett alene ikke nok i de tørreste årene; industrien trenger ny kraft i nord.
 - **Nytt nett nord–sør gjør mest for forsyningssikkerheten** av alt vi har regnet på.
 - **Strømprisen avgjøres mest av Europa.** Norske valg flytter prisen med omtrent 1 øre/kWh per TWh med normale
   priser, og mer i en krise.
@@ -121,7 +146,7 @@ Se i appen: [sol på tak 20 TWh](https://aroyne.github.io/KraftsimulatorNorge/ap
 
 ## Hva modellen ikke tar med
 
-- Kraftsystemet i 2023, ikke 2030: forbruket, nettet og Europa vil endre seg.
+- Kraftsystemet i 2023. For 2030 er forbruket og produksjonen i Norge endret (funn 7), men nettet, Sverige og Europa er som i dag.
 - Ingen reserver, feil på kraftverk eller nett, og ingen flaskehalser inne i hvert prisområde.
 - Lokale nettgrenser (om nettet i en kommune tåler mer forbruk) er ikke med.
 - Været 1991–2019. En test med klimaendringer i tilsiget mot 2050 (mer vann om vinteren, mindre om sommeren, ca.

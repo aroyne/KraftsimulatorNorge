@@ -13,6 +13,7 @@ i normal og krise. Resultatet skrives til data/resultater/torre_aar/torre_aar.cs
 (torre_aar_sammendrag.csv) av det andre året i hver rekke.
 
     python verktoy/torre_aar.py [--arbeidere 3] [--samle]
+    python verktoy/torre_aar.py --2030   # noen valg i kraftsystemet i 2030 (kraftnorge.grunnlag), scenario «normal 2030»
 """
 import sys
 import time
@@ -23,7 +24,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import pandas as pd  # noqa: E402
 
 import forhandsberegn as f  # noqa: E402
-from kraftnorge import inndata, scenario, utbygging  # noqa: E402
+from kraftnorge import grunnlag, inndata, scenario, utbygging  # noqa: E402
 
 UT = inndata.resultatmappe("torre_aar")
 DELER = UT / "deler"
@@ -61,6 +62,17 @@ VALG = [("ingen", 0, "ingen", 0, "nei"),
         ("havvind i sør", 20, "i sør", 20, "nei"),
         ("kjernekraft på Østlandet", 20, "i sør", 20, "nei")]
 SCENARIOER = ["normal", "krise"]
+# Kraftsystemet i 2030: de viktigste valgene, scenario normal
+AAR_2030 = "--2030" in sys.argv
+VALG_2030 = [("ingen", 0, "ingen", 0, "nei"),
+             ("ingen", 0, "ingen", 0, "ja"),
+             ("ingen", 0, "i nord", 20, "nei"),
+             ("ingen", 0, "i nord", 20, "ja"),
+             ("ingen", 0, "i sør", 20, "nei"),
+             ("vind på land i nord", 20, "ingen", 0, "nei"),
+             ("havvind i sør", 20, "ingen", 0, "nei"),
+             ("vind på land i nord", 20, "i nord", 20, "nei"),
+             ("kjernekraft i Midt-Norge", 20, "i nord", 20, "nei")]
 VIS = ["Norge (EUR/MWh)", "NO3", "NO2", "Fylling Norge 1. jan (%)", "Laveste fylling Norge (%)",
        "De 100 dyreste timene nord (EUR/MWh)", "De 100 dyreste timene sør (EUR/MWh)",
        "Timer med knapphetspris nord", "Timer med knapphetspris sør", "Udekket forbruk Norge (GWh)",
@@ -71,6 +83,8 @@ _D = {}
 
 def _init():
     _D["d"] = inndata.lag(2023, med_sverige=True, kapasitet=scenario.KAPASITET)
+    if AAR_2030:
+        _D["d"] = grunnlag.lag_2030(_D["d"])
 
 
 def _en(jobb):
@@ -79,11 +93,12 @@ def _en(jobb):
     d = _D["d"]
     dd = utbygging.bygg(d, **f.utbygg(pt, pm, it, im, nett)) if (pm or im or nett != "nei") else d
     tab = scenario.kjor_rekker(dd, s, REKKER, forsyning=True)
-    merke = {"scenario": s, "produksjon": pt, "produksjon TWh": pm, "industri": it, "industri TWh": im,
+    merke = {"scenario": f"{s} 2030" if AAR_2030 else s, "produksjon": pt, "produksjon TWh": pm, "industri": it, "industri TWh": im,
              "nytt nett": nett}
     tab = tab.assign(**merke)
-    tab.to_csv(DELER / f"{f.navn(s, pt, pm, it, im, nett)}.csv", index=False, float_format="%.2f")
-    return f.navn(s, pt, pm, it, im, nett), time.time() - t0
+    navn = f.navn(s, pt, pm, it, im, nett) + ("_2030" if AAR_2030 else "")
+    tab.to_csv(DELER / f"{navn}.csv", index=False, float_format="%.2f")
+    return navn, time.time() - t0
 
 
 def samle():
@@ -112,8 +127,9 @@ if __name__ == "__main__":
         sys.exit()
     n = int(sys.argv[sys.argv.index("--arbeidere") + 1]) if "--arbeidere" in sys.argv else 3
     DELER.mkdir(parents=True, exist_ok=True)
-    jobber = [(s, v) for s in SCENARIOER for v in VALG
-              if not (DELER / f"{f.navn(s, *v)}.csv").exists()]
+    jobber = ([("normal", v) for v in VALG_2030 if not (DELER / f"{f.navn('normal', *v)}_2030.csv").exists()]
+              if AAR_2030 else
+              [(s, v) for s in SCENARIOER for v in VALG if not (DELER / f"{f.navn(s, *v)}.csv").exists()])
     print(f"{len(jobber)} jobber, {n} arbeidere", flush=True)
     with ProcessPoolExecutor(n, initializer=_init) as ex:
         for i, (navn, sek) in enumerate(ex.map(_en, jobber)):

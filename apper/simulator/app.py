@@ -38,7 +38,7 @@ def til_npz(uker, mappe, aar):
     millioner av CSV-rader), og bare scenarioet som er valgt, pakkes ut."""
     scen = aar.drop_duplicates("komb").set_index("komb")["scenario"]
     for s, g in uker.groupby(uker["komb"].map(scen)):
-        _til_npz(g, mappe / f"uker_{s}.npz")
+        _til_npz(g, mappe / f"uker_{s.replace(' ', '_')}.npz")
 
 
 def _til_npz(uker, fil):
@@ -61,7 +61,7 @@ class Ukeserier:
     @functools.lru_cache(maxsize=3)
     def _fil(self, s):
         import numpy as np
-        z = np.load(self.mappe / f"uker_{s}.npz")
+        z = np.load(self.mappe / f"uker_{s.replace(' ', '_')}.npz")
         return z["pris"], z["aar"], z["uke"], {int(k): i for i, k in enumerate(z["komb"])}
 
     @functools.lru_cache(maxsize=64)
@@ -134,6 +134,26 @@ SCENARIOER = {
     "normal": "Normale priser, som i 2023. Ventes å holde seg",
     "krise": "Krise: høye priser, som under energikrisen. Ventes å stige videre",
 }
+# Kraftsystemet: dagens (2023) eller 2030 (kraftnorge/grunnlag.py). I resultatene er 2030 egne scenarioer
+# («normal 2030» osv.); bare kjernen av valgene er regnet for 2030 (verktoy/forhandsberegn.py --2030).
+SYSTEM = {"i dag": "Som i dag (2023)",
+          "2030": "2030: ca. 19 TWh mer forbruk enn ny kraft (NVE og Statnett)"}
+SYSTEM_2030 = (AAR["scenario"].astype(str).str.endswith(" 2030")).any()
+
+
+IKKE_2030 = ("Dette valget er ikke regnet for kraftsystemet i 2030. For 2030 er det regnet med Europa som i dag, og "
+             "nytt nett enten «Nei» eller «Begge deler».")
+
+
+def scen_nokkel(s, system):
+    """Scenarioet slik det står i resultatene: «normal» eller «normal 2030»."""
+    return f"{s} 2030" if system == "2030" else s
+
+
+def grunnscenario(s):
+    return s.removesuffix(" 2030")
+
+
 VAER = {"alle": "Alle værår (1991–2019)", "typisk": "Et typisk år", "tort": f"Et tørt år ({TORT})",
         "vaatt": f"Et vått år ({VAATT})"}
 
@@ -386,10 +406,13 @@ def verste_timer_html(med, uten, gruppe, scen):
 REKKER = [("1996", "1996 alene", "det tørreste året, fra vanlig fylling"),
           ("2002–2003", "2002 og 2003", "tørre år som kom etter hverandre"),
           ("2009–2010", "2009 og 2010", "tørre år som kom etter hverandre"),
-          ("1996–1997", "1996 og 1997", "fylling på bare 37 % ved nyttår før 1997"),
+          ("1996–1997", "1996 og 1997", "lite vann i magasinene ved nyttår før 1997"),
           ("2010–1996", "2010 og så 1996", "konstruert: de to tørreste årene rett etter hverandre")]
 TORRE_VALG = ("industri, vind, havvind, kjernekraft, sol på tak, elbiler, bedre bygg, opprusting, større turbiner "
               "og pumpekraft, og noen pakker med industri og ny produksjon, men bare for noen mengder")
+
+TORRE_VALG_2030 = ("for 2030 industri i nord og i sør, vind i nord og havvind i sør (20 TWh), nytt nett, og industri i "
+                   "nord sammen med vind eller kjernekraft i nord")
 
 
 def torre_pakke(scen, prod, pt, ind, it, nett, tillegg):
@@ -565,11 +588,12 @@ OM = ui.div(
     ui.p("Modellen regner ut prisen time for time i de fem prisområdene i Norge og fire i Sverige, med kablene til "
          "nabolandene. Vannkraftprodusentene sparer vann når det er knapt og bruker det når det er mye, ut fra hva de "
          "venter av priser og tilsig. Hver kombinasjon av valg er kjørt for 29 værår (1991–2019) med tilsig, vind, "
-         "forbruk og priser i Europa som hører sammen. Systemet ellers er som i dag (2023), med dagens nett. "
+         "forbruk og priser i Europa som hører sammen. Systemet ellers er som i dag (2023), med dagens nett. Under "
+         "«Kraftsystemet» kan du i stedet velge 2030, med forbruket og produksjonen NVE og Statnett venter da. "
          "Sol og vind følger været i hvert værår; pumpekraft og batterier lagrer strøm fra billige til dyre timer.",
          style=_LITEN),
-    ui.p("Det betyr at Norden og Europa er som i dag. NVE og Statnett regner på 2030–2040, med mer vind og sol, mer "
-         "nett og et annet Sverige, og får andre prisnivåer. Simulatoren viser derfor først og fremst hvor mye valgene "
+    ui.p("Det betyr at Norden og Europa er som i dag, også i 2030-valget. NVE og Statnett regner på 2030–2040, med "
+         "mer vind og sol, mer nett og et annet Sverige, og får andre prisnivåer. Simulatoren viser derfor først og fremst hvor mye valgene "
          "endrer prisen, ikke hva prisen blir i et bestemt år framover.", style=_LITEN),
     ui.p("En del av forbruket svarer på prisen (industri som skrur ned når strømmen er dyr, elkjeler som bruker mer når "
          "den er billig). Det er justert slik at prisen endres omtrent like mye per TWh som i NVEs analyser: ca. 1 "
@@ -613,7 +637,7 @@ NETT_VALG = {"nei": "Nei, dagens nett", "nord–sør": "Sterkere nett mellom nor
 APP_URL = "https://aroyne.github.io/KraftsimulatorNorge/apper/simulator/"
 # Lenker med valgene satt: ?scenario=krise&industri=i+nord&industri_twh=20 (input-navn = verdi; det som ikke står i
 # lenken, får standardverdien). (valgene, standard) for hver radioknapp og liste; avkrysningsboksene er «1» eller «0».
-LENKE_VALG = {"scenario": (SCENARIOER, "normal"), "europa": (EUROPA, "som i dag"),
+LENKE_VALG = {"system": (SYSTEM, "i dag"), "scenario": (SCENARIOER, "normal"), "europa": (EUROPA, "som i dag"),
               "produksjon": (PRODUKSJON_VALG, "ingen"), "produksjon_twh": (MENGDER, "10"),
               "industri": (INDUSTRI_VALG, "ingen"), "industri_twh": (MENGDER, "10"), "elbiler": (ELBILER, "0"),
               "lading": (LADING, "kveld"), "bygg": (BYGG, "0"), "opprusting": (OPPRUSTING, "0"),
@@ -661,6 +685,13 @@ def lenke_fra(valg):
 
 app_ui = ui.page_sidebar(
     ui.sidebar(
+        *([ui.input_radio_buttons("system", "Kraftsystemet", SYSTEM, selected="i dag"),
+           ui.panel_conditional("input.system == '2030'", ui.tags.p(
+               "Forbruket øker til ca. 157 TWh (datasentre, sokkelen, Melkøya, transport, industri), men produksjonen "
+               "bare litt (vannkraft og sol). Kraftoverskuddet i et normalår faller fra ca. 22 TWh i 2023 til ca. 4 TWh. "
+               "Nettet, Sverige og Europa er som i dag.", style="color:#52514e;font-size:0.85em")),
+           ui.tags.hr()] if SYSTEM_2030 else [ui.input_radio_buttons("system", None, {"i dag": "i dag"}),
+                                               ui.tags.style("#system{display:none}")]),
         ui.input_radio_buttons("scenario", "Prisene i Europa", SCENARIOER, selected="normal"),
         ui.tags.p("Valget gjelder to ting: prisene i Europa det året som regnes (ca. 46, 92 eller 230 øre/kWh i "
                   "snitt), og hva kraftprodusentene venter for neste år. Prisene i år bestemmer prisnivået i Norge. "
@@ -903,7 +934,7 @@ def server(input, output, session):
         prod, ind = input.produksjon(), input.industri()
         it = 0 if ind == "ingen" else int(input.industri_twh())
         pt = 0 if prod == "ingen" else int(input.produksjon_twh())
-        return (input.scenario(), prod, pt, ind, it, input.nett(),
+        return (scen_nokkel(input.scenario(), input.system()), prod, pt, ind, it, input.nett(),
                 varmetillegg(prod, pt, ind, it, input.spillvarme(), input.kjernevarme())
                 + elektrifiseringstillegg(int(input.elbiler()), int(input.bygg()))
                 + mertillegg(int(input.opprusting()), int(input.effekt()), int(input.pumpe()), int(input.batteri())),
@@ -915,7 +946,7 @@ def server(input, output, session):
 
     @reactive.calc
     def aar_uten():
-        return velg("aar", input.scenario(), "ingen", 0, "ingen", 0, europa=input.europa())
+        return velg("aar", valg()[0], "ingen", 0, "ingen", 0, europa=input.europa())
 
     @reactive.calc
     def utbygd():
@@ -943,6 +974,8 @@ def server(input, output, session):
     def tall():
         med, uten = aar_med(), aar_uten()
         if med.empty:
+            if input.system() == "2030":
+                return ui.div(ui.tags.p(IKKE_2030, style=f"color:{ROED}"))
             return ui.div(ui.tags.p("Denne kombinasjonen er ikke beregnet ennå.", style=f"color:{ROED}"))
         omr = input.omraade()
         p_med, p_uten = snitt(med, omr), snitt(uten, omr)
@@ -953,8 +986,15 @@ def server(input, output, session):
         kort = [ui.value_box(f"Strømpris, {hvor}", f"{p_med:.0f} øre/kWh", naar)]
         if utbygd():
             tegn = "+" if endring >= 0 else "−"
-            kort.append(ui.value_box("Endring fra i dag", f"{tegn}{abs(endring):.0f} øre/kWh",
+            kort.append(ui.value_box("Endring fra 2030 uten valgene" if input.system() == "2030" else "Endring fra i dag",
+                                     f"{tegn}{abs(endring):.0f} øre/kWh",
                                      f"{100 * endring / p_uten:+.0f} % (uten utbyggingen: {p_uten:.0f} øre/kWh)"))
+        elif input.system() == "2030":
+            idag = velg("aar", grunnscenario(valg()[0]), "ingen", 0, "ingen", 0, europa=input.europa())
+            if not idag.empty:
+                d = p_uten - snitt(idag, omr)
+                kort.append(ui.value_box("Endring fra dagens system", f"{'+' if d >= 0 else '−'}{abs(d):.0f} øre/kWh",
+                                         f"{100 * d / snitt(idag, omr):+.0f} % (i dag: {snitt(idag, omr):.0f} øre/kWh)"))
         eks = med["Nettoeksport Norge (TWh)"]
         e = float(eks.median() if aar is None else med.set_index("værår").loc[aar, "Nettoeksport Norge (TWh)"])
         kort.append(ui.value_box("Norge eksporterer", f"{e:.0f} TWh", "netto i året"))
@@ -964,7 +1004,7 @@ def server(input, output, session):
     def figur_aar():
         k = ukekolonne(input.omraade())
         u_med = velg("uker", *valg())
-        u_uten = velg("uker", input.scenario(), "ingen", 0, "ingen", 0, europa=input.europa())
+        u_uten = velg("uker", valg()[0], "ingen", 0, "ingen", 0, europa=input.europa())
         if u_med.empty:
             return ui.p("")
         aar = vaeraar()
@@ -1002,6 +1042,8 @@ def server(input, output, session):
     @render.ui
     def verste_timer():
         s, prod, pt, ind, it, nett, tillegg, europa = valg()
+        if s.endswith(" 2030"):
+            return ui.p("De verste timene er ikke regnet for kraftsystemet i 2030 ennå.", style=f"color:{GRAA}")
         if not FORSYNING:
             return ui.p("Beregnes ennå.", style=f"color:{GRAA}")
         fv = forsyning_valg(prod, pt, ind, it, nett, tillegg)
@@ -1029,9 +1071,12 @@ def server(input, output, session):
     @render.ui
     def torre_aar():
         s, prod, pt, ind, it, nett, tillegg, europa = valg()
+        if s.endswith(" 2030") and s != "normal 2030":
+            return ui.p("Tørre år på rad er regnet for kraftsystemet i 2030 bare med normale priser.",
+                        style=f"color:{GRAA}")
         if not TORRE:
             return ui.p("Beregnes ennå.", style=f"color:{GRAA}")
-        if s not in ("normal", "krise"):
+        if s not in ("normal", "krise", "normal 2030"):
             return ui.p("Tørre år på rad er regnet for scenarioene normal og krise.", style=f"color:{GRAA}")
         fv = forsyning_valg(prod, pt, ind, it, nett, tillegg)
         valget, n = fv if fv is not None else (None, "ja" if nett in ("ja", "nord–sør") else "nei")
@@ -1050,8 +1095,10 @@ def server(input, output, session):
                  "året i hver rekke (pris i Norge og forbruk som ikke blir dekket)"
                  + (", med nytt nett nord–sør." if n == "ja" else ", med dagens nett.")]
         if med is None and (fv is None or valget is not None):
-            tekst.append(f"Tørre år på rad er bare regnet for ett valg om gangen: {TORRE_VALG}. Dette valget er "
-                         "ikke regnet, så tabellen viser bare dagens system.")
+            tekst.append(f"Tørre år på rad er bare regnet for ett valg om gangen: "
+                         f"{TORRE_VALG_2030 if s.endswith(' 2030') else TORRE_VALG}. Dette valget er ikke regnet, så "
+                         "tabellen viser bare " + ("kraftsystemet i 2030 uten valgene." if s.endswith(" 2030")
+                                                   else "dagens system."))
         tekst.append("«Ikke dekket» betyr at det ikke er nok vann eller import, og prisen når taket i modellen. Modellen "
                      "har ikke reservekraft eller ekstra sparing når prisen er svært høy, så tallet viser at det "
                      "trengs tiltak (sparing, rasjonering, reservekraft), ikke hvor mye som faktisk må kobles ut. "
@@ -1073,11 +1120,23 @@ def server(input, output, session):
         omr = input.omraade()
         p_nord = med[["NO3", "NO4"]].mean(axis=1).median() * ORE
         p_sor = med[["NO1", "NO2", "NO5"]].mean(axis=1).median() * ORE
-        if s == "krise":
+        if s.endswith(" 2030"):
+            idag = velg("aar", grunnscenario(s), "ingen", 0, "ingen", 0, europa=europa)
+            if not idag.empty and not uten.empty:
+                p0, p1 = idag[kolonne(omr)].median() * ORE, uten[kolonne(omr)].median() * ORE
+                e0 = idag["Nettoeksport Norge (TWh)"].median()
+                e1 = uten["Nettoeksport Norge (TWh)"].median()
+                tekst.append(f"I 2030 bruker Norge ca. 24 TWh mer strøm enn i dag (datasentre, elektrifisering av "
+                             "sokkelen og Melkøya, transport og industri), mens produksjonen bare øker ca. 5 TWh "
+                             f"(vannkraft, sol og vind i et vanlig år). Uten noen av valgene blir prisen {STED[omr]} "
+                             f"ca. {p1:.0f} øre/kWh, mot {p0:.0f} i dagens system, og eksporten faller fra ca. "
+                             f"{e0:.0f} til {e1:.0f} TWh. Det mindre overskuddet gjør at nytt forbruk slår mer ut på "
+                             "prisen enn i dag.")
+        if grunnscenario(s) == "krise":
             tekst.append("Prisene i Europa er høye. Norge selger kraft til Europa, så prisene her blir også høye, men "
                          "lavere enn i Europa fordi vi har mye billig vannkraft. I krisen venter produsentene enda "
                          "høyere priser neste år, så de sparer vann: Norge eksporterer mindre og fyller magasinene.")
-        elif s == "lav":
+        elif grunnscenario(s) == "lav":
             tekst.append("Prisene i Europa er lave. Da blir prisene i Norge også lave. Produsentene venter enda lavere "
                          "priser neste år, så de bruker vannet nå: Norge eksporterer mer og tømmer magasinene mer.")
         else:
@@ -1195,8 +1254,13 @@ def server(input, output, session):
             tekst.append(kroner_tekst(med, uten, omr))
         if ind != "ingen" or any(t[0].startswith("elbiler") for t in tillegg):
             tekst.append(NETTKO)
-        tekst.append("Modellen bygger på dagens kraftsystem (2023). Tallene viser derfor først og fremst hvor mye valgene "
-                     "endrer prisen, ikke hva prisen blir i et bestemt år framover.")
+        if s.endswith(" 2030"):
+            tekst.append("Kraftsystemet i 2030 bygger på NVEs og Statnetts forventninger til forbruk og produksjon. "
+                         "Nettet, kablene, Sverige og Europa er som i dag. Tallene viser først og fremst hvor mye "
+                         "valgene endrer prisen.")
+        else:
+            tekst.append("Modellen bygger på dagens kraftsystem (2023). Tallene viser derfor først og fremst hvor mye "
+                         "valgene endrer prisen, ikke hva prisen blir i et bestemt år framover.")
         return ui.div(*[ui.p(t) if isinstance(t, str) else t for t in tekst])
 
 

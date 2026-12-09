@@ -135,7 +135,7 @@
   2018,
   2019
  ],
- "kombinasjoner": 1050,
+ "kombinasjoner": 1524,
  "tilsig Norge TWh": {
   "1991": 118.3,
   "1992": 144.6,
@@ -168,5 +168,42 @@
   "2019": 125.1
  },
  "kapasitet": "ntc-snitt",
- "grunnlag": 2023
+ "grunnlag": 2023,
+ "kraftsystemet 2030 (TWh/år, scenario «<s> 2030»)": {
+  "NO1": {
+   "fall i kraftbalansen": 3.8069056135567303,
+   "vannkraft": 0.299,
+   "sol": 0.5599999999999999,
+   "vind (normalår)": 0.12661442555945432,
+   "nytt forbruk": 4.792520039116185
+  },
+  "NO2": {
+   "fall i kraftbalansen": 3.7983911284039378,
+   "vannkraft": 0.782,
+   "sol": 0.35,
+   "vind (normalår)": 0.45032322785185225,
+   "nytt forbruk": 5.3807143562557895
+  },
+  "NO3": {
+   "fall i kraftbalansen": 3.796186735750102,
+   "vannkraft": 0.27599999999999997,
+   "sol": 0.182,
+   "vind (normalår)": 0.6611393649902539,
+   "nytt forbruk": 4.915326100740357
+  },
+  "NO4": {
+   "fall i kraftbalansen": 5.537708217673852,
+   "vannkraft": 0.391,
+   "sol": 0.126,
+   "vind (normalår)": 0.361755501598441,
+   "nytt forbruk": 6.416463719272293
+  },
+  "NO5": {
+   "fall i kraftbalansen": 1.8608083046153774,
+   "vannkraft": 0.5519999999999999,
+   "sol": 0.182,
+   "vind (normalår)": 0,
+   "nytt forbruk": 2.5948083046153774
+  }
+ }
 }

@@ -16,6 +16,9 @@ igjen.
 Kjør:  python verktoy/forhandsberegn.py           # hele rutenettet (ca. 1,5 min per kombinasjon på strøm)
        python verktoy/forhandsberegn.py --test    # to kombinasjoner, to værår
        python verktoy/forhandsberegn.py --samle   # bare samle delene til filene appen leser
+       python verktoy/forhandsberegn.py --2030 [--del 1/3]   # kraftsystemet i 2030 (kraftnorge.grunnlag),
+                                                  # kjernen av rutenettet; --del fordeler på flere prosesser
+Kombinasjonene i 2030 får scenarioet «<scenario> 2030» (f.eks. «normal 2030»), og delene legges i deler_2030/.
 """
 
 import itertools
@@ -28,11 +31,13 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from kraftnorge import inndata, scenario, utbygging  # noqa: E402
+from kraftnorge import grunnlag, inndata, scenario, utbygging  # noqa: E402
 
 UT = inndata.resultatmappe("simulator")
 DELER = UT / "deler"
+DELER_2030 = UT / "deler_2030"
 TEST = "--test" in sys.argv
+AAR_2030 = "--2030" in sys.argv
 
 SCENARIOER = ["normal", "krise", "lav"]
 MENGDER = [10, 20]  # TWh/år
@@ -204,8 +209,25 @@ def tilsig(aar):
     return {int(a): round(float(inndata.tilsig_vaeraar(a).filter(regex="^NO").sum().sum()) / 1e3, 1) for a in aar}
 
 
+def kombinasjoner_2030():
+    """Kjernen av rutenettet for kraftsystemet i 2030: produksjon (også sol) og industri med dagens og nytt nett,
+    og spillvarme, elektrifisering, vannkraft og lagring alene og industri i nord med elektrifisering, med Europa
+    som i dag. Ikke regnet: Europa-valgene og nett bare nord–sør eller bare kabel."""
+    prod = [("ingen", 0)] + [(t, m) for t in PRODUKSJON for m in MENGDER]
+    for nett, s, (pt, pm), (it, im) in itertools.product(NETT[:2], SCENARIOER, prod, _valg(INDUSTRI)):
+        yield s, pt, pm, it, im, nett
+    for nett, s, e, m in itertools.product(NETT[:2], SCENARIOER, ELEKTRIFISERING, ELEKTRIFISERING_MENGDER):
+        yield s, "ingen", 0, e, m, nett
+    for nett, s, m in itertools.product(NETT[:2], SCENARIOER, MER):
+        for mengde in MER[m][2]:
+            yield s, "ingen", 0, m, mengde, nett
+    for nett, s, v, m in itertools.product(NETT[:2], SCENARIOER, VARME, VARME_MENGDER):
+        yield s, "ingen", 0, v, m, nett
+    yield from kombinasjoner_nord()
+
+
 def samle():
-    deler = sorted(DELER.glob("*_aar.csv"))
+    deler = sorted(DELER.glob("*_aar.csv")) + sorted(DELER_2030.glob("*_aar.csv"))
     if not deler:
         print("ingen deler å samle")
         return
@@ -221,7 +243,7 @@ def samle():
     uker = pd.concat([les(p.with_name(p.name.replace("_aar.csv", "_uker.csv.gz"))) for p in deler])
     aar.to_csv(UT / "aar.csv", index=False, float_format="%.1f")
     for s, g in uker.groupby("scenario"):
-        g.to_csv(UT / f"uker_{s}.csv.gz", index=False, float_format="%.1f")
+        g.to_csv(UT / f"uker_{s.replace(' ', '_')}.csv.gz", index=False, float_format="%.1f")
     (UT / "uker.csv.gz").unlink(missing_ok=True)  # den gamle samlede filen
     valg = {"scenario": SCENARIOER, "produksjon": ["ingen", *PRODUKSJON], "industri": ["ingen", *INDUSTRI],
             "mengder TWh": MENGDER, "fordeling produksjon": PRODUKSJON, "fordeling industri": INDUSTRI,
@@ -233,7 +255,9 @@ def samle():
                           "valg": NETT},
             "værår": sorted(aar["værår"].unique().tolist()), "kombinasjoner": len(deler),
             "tilsig Norge TWh": tilsig(sorted(aar["værår"].unique().tolist())),
-            "kapasitet": scenario.KAPASITET, "grunnlag": 2023}
+            "kapasitet": scenario.KAPASITET, "grunnlag": 2023,
+            "kraftsystemet 2030 (TWh/år, scenario «<s> 2030»)": grunnlag.endringer_2030(
+                inndata.lag(2023, med_sverige=True, kapasitet=scenario.KAPASITET))[1]}
     (UT / "valg.json").write_text(json.dumps(valg, ensure_ascii=False, indent=1))
     print(f"{len(deler)} kombinasjoner samlet → {UT.relative_to(inndata.DATA.parent)}/ "
           f"(ukeseriene {', '.join(f'{p.name} {p.stat().st_size / 1e6:.1f} MB' for p in sorted(UT.glob('uker_*.csv.gz')))})")
@@ -242,25 +266,33 @@ def samle():
 def main():
     if "--samle" in sys.argv:
         return samle()
-    DELER.mkdir(parents=True, exist_ok=True)
+    mappe = DELER_2030 if AAR_2030 else DELER
+    mappe.mkdir(parents=True, exist_ok=True)
     d = inndata.lag(2023, med_sverige=True, kapasitet=scenario.KAPASITET)
-    alle = list(kombinasjoner())
+    if AAR_2030:
+        d = grunnlag.lag_2030(d)
+    alle = list(kombinasjoner_2030() if AAR_2030 else kombinasjoner())
+    if "--del" in sys.argv:  # f.eks. --del 2/3: hver tredje kombinasjon, fra nr. 2
+        i, n = map(int, sys.argv[sys.argv.index("--del") + 1].split("/"))
+        alle = alle[i - 1::n]
     if TEST:
         alle, aar = [("normal", "ingen", 0, "ingen", 0, "nei"), ("normal", "havvind i sør", 20, "i nord", 10, "ja")], [1996, 2015]
     else:
         aar = None
     print(f"{len(alle)} kombinasjoner", flush=True)
     for i, k in enumerate(alle):
-        fil = DELER / f"{navn(*k)}{'_test' if TEST else ''}_aar.csv"
+        fil = mappe / f"{navn(*k)}{'_2030' if AAR_2030 else ''}{'_test' if TEST else ''}_aar.csv"
         if fil.exists():
             continue
         t0 = time.time()
         aarstab, uker = beregn(d, *k, aar=aar)
+        if AAR_2030:
+            aarstab["scenario"] = uker["scenario"] = f"{k[0]} 2030"
         uker.to_csv(fil.with_name(fil.name.replace("_aar.csv", "_uker.csv.gz")), index=False, float_format="%.1f")
         aarstab.to_csv(fil, index=False, float_format="%.1f")  # sist: delen teller som ferdig når denne finnes
         print(f"[{i + 1}/{len(alle)}] {navn(*k)}: median Norge {aarstab['Norge (EUR/MWh)'].median():.0f} EUR/MWh "
               f"({time.time() - t0:.0f} s)", flush=True)
-    if not TEST:
+    if not TEST and "--del" not in sys.argv:
         samle()
 
 
